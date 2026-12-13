@@ -10,8 +10,10 @@ export interface HydraAtmosphereRig {
     timeSec: number
     dt: number
     aspect: number
-    /** 0: derin obsidyen (#05060A), 1: sıcak stüdyo kemik beyazı (#ECEAE4 - Manifesto arası) */
     lightSurface: number
+    /** 3D odak nesnesinin (Beyin veya Kapsül) canlı ekran UV konumu (0..1) */
+    focalUvX: number
+    focalUvY: number
     pointerNdcX: number
     pointerNdcY: number
     scrollVelocity: number
@@ -23,10 +25,11 @@ export interface HydraAtmosphereRig {
 }
 
 /**
- * Active Theory (Hydra) esintili rafine koyu atmosfer + 3D derinlik yıldız tozu:
- * - Kaba/bulutlu turkuaz lekeler YOK! Kadife obsidyen derinliğinde ultra-ince
- *   volumetrik ışık nefes alış-verişi, zarif imleç kırılım izi ve ince mimari ızgara.
- * - 240 adet 3D paralaks uzay tozu sahneye gerçek sinematik derinlik verir.
+ * 3D Sahneyle Fiziksel Olarak Senkronize Active Theory Obsidyen Atmosferi:
+ * - Zemin her zaman saf, derin kadife obsidyen (#04060B) olarak kalır (tozlu kahverengi/bulanık yıkama yok!).
+ * - Hacimsel ışık havuzu doğrudan 3D Beyin'in veya 3D Kapsül'ün canlı ekran koordinatını (uFocalUv) takip eder;
+ *   böylece 3D obje nereye kayarsa arka plan ışığı onunla bütünleşik akar!
+ * - İnce mimari koordinat ızgarası yalnızca odak ışığının içinde fısıldar, köşelerde tamamen erir.
  * - Toplam yalnızca 2 draw call!
  */
 export function createHydraAtmosphere(): HydraAtmosphereRig {
@@ -45,6 +48,7 @@ export function createHydraAtmosphere(): HydraAtmosphereRig {
       uLight: { value: 0 },
       uAudio: { value: 0 },
       uScrollVel: { value: 0 },
+      uFocalUv: { value: new THREE.Vector2(0.65, 0.5) },
       uAccent: { value: new THREE.Color('#00E5FF') },
       uPulseOrigin: { value: new THREE.Vector2(0.5, 0.5) },
       uPulseAge: { value: 99 },
@@ -63,6 +67,7 @@ export function createHydraAtmosphere(): HydraAtmosphereRig {
       uniform float uLight;
       uniform float uAudio;
       uniform float uScrollVel;
+      uniform vec2 uFocalUv;
       uniform vec3 uAccent;
       uniform vec2 uPulseOrigin;
       uniform float uPulseAge;
@@ -87,53 +92,61 @@ export function createHydraAtmosphere(): HydraAtmosphereRig {
 
       void main() {
         vec2 aspectUv = vec2((vUv.x - 0.5) * uAspect, vUv.y - 0.5);
+        vec2 focalDelta = vec2((vUv.x - uFocalUv.x) * uAspect, vUv.y - uFocalUv.y);
+        float focalDist2 = dot(focalDelta, focalDelta);
 
-        // Ultra-ince kadife derinlik ışığı (Active Theory'nin temiz obsidyen karanlığı)
-        float t = uTime * 0.14;
-        float n1 = noise(aspectUv * 1.45 + vec2(t, -t * 0.6));
-        float n2 = noise(aspectUv * 2.8 - vec2(t * 0.7, t * 0.45) + n1 * 0.55);
+        // Organik yavaş akışkan doku
+        float t = uTime * 0.11;
+        float n1 = noise(aspectUv * 1.55 + vec2(t, -t * 0.55));
+        float n2 = noise(aspectUv * 3.1 - vec2(t * 0.65, t * 0.4) + n1 * 0.5);
 
-        // Zarif imleç kırılım izi (sadece hareket edince fısıldar)
+        // Zarif imleç kırılım izi (yalnızca hareket edince fısıldar)
         float wake = 0.0;
         for (int i = 0; i < ${TRAIL_POINTS}; i++) {
           vec4 tr = uTrail[i];
           vec2 d = vec2((vUv.x - tr.x) * uAspect, vUv.y - tr.y);
-          float dist2 = dot(d, d);
-          wake += exp(-dist2 * 28.0) * tr.z * (1.0 - float(i) / ${TRAIL_POINTS}.0);
+          wake += exp(-dot(d, d) * 32.0) * tr.z * (1.0 - float(i) / ${TRAIL_POINTS}.0);
         }
-        wake = min(1.0, wake * 0.75);
+        wake = min(1.0, wake * 0.65);
 
         // Tıklamada ince optik şok halkası
         vec2 pd = vec2((vUv.x - uPulseOrigin.x) * uAspect, vUv.y - uPulseOrigin.y);
         float pDist = length(pd);
         float pRad = uPulseAge * 1.05;
-        float shockRing = exp(-pow((pDist - pRad) * 14.0, 2.0)) * exp(-uPulseAge * 1.9);
+        float shockRing = exp(-pow((pDist - pRad) * 18.0, 2.0)) * exp(-uPulseAge * 2.2);
 
-        // Çok ince mimari koordinat ağı (Active Theory HUD derinliği)
-        vec2 gridCell = abs(fract(aspectUv * 5.2 - 0.5) - 0.5) / fwidth(aspectUv * 5.2);
+        // 3D objenin (Beyin veya Kapsül) tam arkasından yayılan gerçekçi hacimsel ışık havuzu
+        float subjectGlow = exp(-focalDist2 * 3.4);
+        float wideAura = exp(-focalDist2 * 1.15);
+
+        // Mimari koordinat ağı: yalnızca 3D odak ışığı içinde incelikle görünür, sıfıra bölme korumalı
+        vec2 gridScaled = aspectUv * 4.8;
+        vec2 gridDeriv = max(fwidth(gridScaled), vec2(0.0005));
+        vec2 gridCell = abs(fract(gridScaled - 0.5) - 0.5) / gridDeriv;
         float gridLine = 1.0 - min(min(gridCell.x, gridCell.y), 1.0);
-        float gridMask = exp(-dot(aspectUv, aspectUv) * 1.65) * 0.032;
+        float gridMask = (0.012 + subjectGlow * 0.028) * (1.0 - uLight);
 
-        // Koyu sahne: derin obsidyen (#05060A) + merkeze yakın çok yumuşak radial derinlik
-        vec3 darkVoid = vec3(0.018, 0.022, 0.038);
-        vec3 darkHalo = mix(vec3(0.032, 0.068, 0.125), uAccent * 0.24, 0.36);
-        float centerGlow = exp(-dot(aspectUv - vec2(0.08, 0.0), aspectUv - vec2(0.08, 0.0)) * 1.9);
+        // Saf derin kadife obsidyen (#04060B) + soğuk derin gece laciverti + kontrollü odak parıltısı
+        vec3 deepVoid = vec3(0.014, 0.018, 0.032);
+        vec3 deepNavy = vec3(0.024, 0.042, 0.078);
+        // Vurgu rengi obsidyen derinliğini bozmadan (asla kahverengi/gri yapmadan!) odak arkasını boyar
+        vec3 tintedAura = mix(deepNavy, uAccent * 0.22, 0.45);
 
-        vec3 darkCol = mix(darkVoid, darkHalo, centerGlow * (0.48 + n2 * 0.28 + uAudio * 0.24));
-        darkCol += uAccent * (wake * 0.085 + shockRing * 0.18 + gridLine * gridMask);
+        vec3 darkCol = mix(deepVoid, deepNavy, wideAura * (0.45 + n2 * 0.22));
+        darkCol += tintedAura * subjectGlow * (0.62 + n2 * 0.28 + uAudio * 0.34);
+        darkCol += uAccent * (wake * 0.065 + shockRing * 0.14 + gridLine * gridMask);
 
-        // Kenar karartma (sinematik vinyet)
-        float vig = smoothstep(1.25, 0.25, length(aspectUv));
-        darkCol *= 0.68 + vig * 0.32;
+        // Kenarlarda sinematik derinlik vinyeti
+        float vig = smoothstep(1.3, 0.28, length(aspectUv));
+        darkCol *= 0.72 + vig * 0.28;
 
-        // Açık Lusion Manifesto bölümü için sıcak stüdyo kemik beyazı (#ECEAE4)
+        // Lusion kemik beyazı (#ECEAE4) editoryal ara
         vec3 boneBase = vec3(0.925, 0.918, 0.894);
-        vec3 boneSheen = vec3(0.89, 0.905, 0.92);
-        vec3 lightCol = mix(boneBase, boneSheen, n2 * 0.22 + wake * 0.12);
+        vec3 boneSheen = vec3(0.895, 0.906, 0.918);
+        vec3 lightCol = mix(boneBase, boneSheen, n2 * 0.18 + wake * 0.08);
 
         vec3 finalCol = mix(darkCol, lightCol, uLight);
-        // Hızlı kaydırmada mikro derinlik enerjisi
-        finalCol += uAccent * min(0.03, abs(uScrollVel) * 0.002) * (1.0 - uLight);
+        finalCol += uAccent * min(0.02, abs(uScrollVel) * 0.0014) * (1.0 - uLight);
 
         gl_FragColor = vec4(finalCol, 1.0);
       }
@@ -144,19 +157,19 @@ export function createHydraAtmosphere(): HydraAtmosphereRig {
   fluidMesh.frustumCulled = false
   fluidMesh.renderOrder = -100
 
-  // 240 adet 3D paralaks derinlik kıvılcımı
-  const DUST_COUNT = 240
+  // 200 adet ince 3D paralaks uzay kıvılcımı
+  const DUST_COUNT = 200
   const dustPos = new Float32Array(DUST_COUNT * 3)
   const dustSeed = new Float32Array(DUST_COUNT * 2)
   for (let i = 0; i < DUST_COUNT; i++) {
     const i3 = i * 3
     const ang = (i * 2.399963) % (Math.PI * 2)
-    const rad = 2.6 + ((i * 19.7) % 100) / 100 * 6.8
+    const rad = 2.8 + (((i * 19.7) % 100) / 100) * 6.5
     dustPos[i3] = Math.cos(ang) * rad
-    dustPos[i3 + 1] = (((i * 37.3) % 100) / 100 - 0.5) * 8.2
-    dustPos[i3 + 2] = (((i * 53.1) % 100) / 100 - 0.5) * 9.0 - 1.5
+    dustPos[i3 + 1] = (((i * 37.3) % 100) / 100 - 0.5) * 8.0
+    dustPos[i3 + 2] = (((i * 53.1) % 100) / 100 - 0.5) * 9.0 - 1.8
     dustSeed[i * 2] = (i * 0.73) % 6.283
-    dustSeed[i * 2 + 1] = 0.5 + ((i * 13.1) % 10) / 10
+    dustSeed[i * 2 + 1] = 0.45 + ((i * 13.1) % 10) / 11
   }
 
   const dustGeo = new THREE.BufferGeometry()
@@ -183,12 +196,12 @@ export function createHydraAtmosphere(): HydraAtmosphereRig {
 
       void main() {
         vec3 p = position;
-        p.x += sin(uTime * 0.2 + aSeed.x) * 0.16 - uPointer.x * 0.45;
-        p.y += cos(uTime * 0.16 + aSeed.x * 1.3) * 0.14 - uPointer.y * 0.35;
+        p.x += sin(uTime * 0.18 + aSeed.x) * 0.14 - uPointer.x * 0.4;
+        p.y += cos(uTime * 0.15 + aSeed.x * 1.3) * 0.12 - uPointer.y * 0.3;
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = clamp((13.0 * aSeed.y * (1.0 + uAudio * 0.45)) / max(2.2, -mv.z), 1.0, 5.0);
-        vTwinkle = 0.35 + 0.65 * sin(uTime * 1.3 + aSeed.x * 3.0);
+        gl_PointSize = clamp((10.5 * aSeed.y * (1.0 + uAudio * 0.35)) / max(2.2, -mv.z), 1.0, 4.2);
+        vTwinkle = 0.35 + 0.65 * sin(uTime * 1.2 + aSeed.x * 3.0);
       }
     `,
     fragmentShader: /* glsl */ `
@@ -199,8 +212,8 @@ export function createHydraAtmosphere(): HydraAtmosphereRig {
         float d = length(gl_PointCoord - 0.5);
         if (d > 0.5) discard;
         float glow = smoothstep(0.5, 0.0, d);
-        vec3 col = mix(vec3(0.75, 0.88, 1.0), uAccent, 0.4);
-        float alpha = glow * glow * (0.28 + vTwinkle * 0.32) * (1.0 - uLight * 0.92);
+        vec3 col = mix(vec3(0.72, 0.86, 1.0), uAccent, 0.45);
+        float alpha = glow * glow * (0.22 + vTwinkle * 0.26) * (1.0 - uLight * 0.94);
         gl_FragColor = vec4(col, alpha);
       }
     `,
@@ -212,6 +225,7 @@ export function createHydraAtmosphere(): HydraAtmosphereRig {
   let prevPtrX = 0.5
   let prevPtrY = 0.5
   let pulseAge = 99
+  const smoothFocal = new THREE.Vector2(0.65, 0.5)
 
   const triggerPulse = (uvX: number, uvY: number) => {
     fluidMat.uniforms.uPulseOrigin.value.set(uvX, uvY)
@@ -223,6 +237,8 @@ export function createHydraAtmosphere(): HydraAtmosphereRig {
     dt,
     aspect,
     lightSurface,
+    focalUvX,
+    focalUvY,
     pointerNdcX,
     pointerNdcY,
     scrollVelocity,
@@ -234,17 +250,26 @@ export function createHydraAtmosphere(): HydraAtmosphereRig {
     const px = pointerNdcX * 0.5 + 0.5
     const py = pointerNdcY * 0.5 + 0.5
 
-    const speed = Math.min(1.6, Math.hypot(px - prevPtrX, py - prevPtrY) / Math.max(0.008, stepDt) * 0.25)
+    const speed = Math.min(
+      1.4,
+      (Math.hypot(px - prevPtrX, py - prevPtrY) / Math.max(0.008, stepDt)) * 0.22,
+    )
     prevPtrX = px
     prevPtrY = py
 
-    trail[0].set(px, py, Math.max(trail[0].z * Math.exp(-3.6 * stepDt), speed * 0.85), 0)
+    trail[0].set(px, py, Math.max(trail[0].z * Math.exp(-3.8 * stepDt), speed * 0.8), 0)
     const follow = 1 - Math.exp(-15 * stepDt)
     for (let i = TRAIL_POINTS - 1; i >= 1; i--) {
       trail[i].x += (trail[i - 1].x - trail[i].x) * follow
       trail[i].y += (trail[i - 1].y - trail[i].y) * follow
-      trail[i].z += (trail[i - 1].z * 0.87 - trail[i].z) * follow
+      trail[i].z += (trail[i - 1].z * 0.86 - trail[i].z) * follow
     }
+
+    const safeFx = Number.isFinite(focalUvX) ? focalUvX : 0.5
+    const safeFy = Number.isFinite(focalUvY) ? focalUvY : 0.5
+    const fk = 1 - Math.exp(-5 * stepDt)
+    smoothFocal.x += (safeFx - smoothFocal.x) * fk
+    smoothFocal.y += (safeFy - smoothFocal.y) * fk
 
     if (pulseAge < 12) pulseAge += stepDt
 
@@ -253,6 +278,7 @@ export function createHydraAtmosphere(): HydraAtmosphereRig {
     fluidMat.uniforms.uLight.value = lightSurface
     fluidMat.uniforms.uAudio.value = audioLevel
     fluidMat.uniforms.uScrollVel.value = scrollVelocity
+    fluidMat.uniforms.uFocalUv.value.copy(smoothFocal)
     fluidMat.uniforms.uAccent.value.copy(accentColor)
     fluidMat.uniforms.uPulseAge.value = pulseAge
 

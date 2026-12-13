@@ -63,6 +63,7 @@ const PROFILE_MAP: Record<CapsuleProfile['id'], CapsuleProfile> = {
 }
 
 function clamp01(v: number): number {
+  if (!Number.isFinite(v)) return 0
   return Math.max(0, Math.min(1, v))
 }
 
@@ -233,10 +234,10 @@ export class OpticalGlassStage {
 
     this.bloomEffect = new BloomEffect({
       mipmapBlur: true,
-      luminanceThreshold: 0.72,
-      luminanceSmoothing: 0.36,
-      intensity: 0.65,
-      radius: 0.62,
+      luminanceThreshold: 0.8,
+      luminanceSmoothing: 0.34,
+      intensity: 0.48,
+      radius: 0.54,
     })
 
     const chromaEffect = new ChromaticAberrationEffect({
@@ -407,13 +408,22 @@ export class OpticalGlassStage {
     const lightSurface = smoothstep(0.08, 0.65, clamp01(this.curManifesto) * clamp01(1 - this.curFinale * 1.85))
 
     // =========================================================================
-    // 1. HYDRA ATMOSFER & 3D PARALAKS TOZLARI
+    // 1. HYDRA ATMOSFER (3D Beyin / Kapsül'ün canlı ekran koordinatını izleyen odak ışığı)
     // =========================================================================
+    this.camera.updateMatrixWorld()
+    const useCapFocus = this.curCapsule * (1 - this.curManifesto) * (1 - this.curFinale) > 0.45
+    const focusSrc = useCapFocus ? this.capPos : this.brainPos
+    this.projNdc.copy(focusSrc).project(this.camera)
+    const focalUvX = Number.isFinite(this.projNdc.x) ? clamp01(this.projNdc.x * 0.5 + 0.5) : 0.5
+    const focalUvY = Number.isFinite(this.projNdc.y) ? clamp01(this.projNdc.y * 0.5 + 0.5) : 0.5
+
     this.atmosphere.update({
       timeSec: activeTime,
       dt,
       aspect: this.width / Math.max(1, this.height),
       lightSurface,
+      focalUvX,
+      focalUvY,
       pointerNdcX: this.ptrSmooth.x,
       pointerNdcY: this.ptrSmooth.y,
       scrollVelocity: this.curVel,
@@ -449,13 +459,13 @@ export class OpticalGlassStage {
     // Hedef beyin pozisyonu:
     // Hero: masaüstünde sağ-orta, mobilde üst yarıda temiz silüet
     let targetBX = isNarrow ? 0 : 1.05
-    let targetBY = isNarrow ? 1.08 : 0.04
-    let targetScale = isNarrow ? 0.56 : 1.02
+    let targetBY = isNarrow ? 0.92 : 0.04
+    let targetScale = isNarrow ? 0.62 : 1.02
 
-    // Atlas'a kaydırma
+    // Atlas'a kaydırma (mobilde üst pencerede engelsiz ve ortalı görünür!)
     targetBX = THREE.MathUtils.lerp(targetBX, isNarrow ? 0 : -0.95, this.curAtlas)
-    targetBY = THREE.MathUtils.lerp(targetBY, isNarrow ? 1.15 : 0.08, this.curAtlas)
-    targetScale = THREE.MathUtils.lerp(targetScale, isNarrow ? 0.52 : 1.04, this.curAtlas)
+    targetBY = THREE.MathUtils.lerp(targetBY, isNarrow ? 1.18 : 0.08, this.curAtlas)
+    targetScale = THREE.MathUtils.lerp(targetScale, isNarrow ? 0.58 : 1.04, this.curAtlas)
 
     // Kapsül halka modunda kapsülü takip eden yörünge merkezi
     const capSideForHalo = isNarrow
@@ -464,13 +474,13 @@ export class OpticalGlassStage {
         smoothstep(0.22, 0.42, clamp01(state.capsuleProgress)) * 2.44 +
         smoothstep(0.6, 0.8, clamp01(state.capsuleProgress)) * 2.44
     targetBX = THREE.MathUtils.lerp(targetBX, capSideForHalo, morphToHalo)
-    targetBY = THREE.MathUtils.lerp(targetBY, isNarrow ? 0.55 : 0.0, morphToHalo)
-    targetScale = THREE.MathUtils.lerp(targetScale, isNarrow ? 0.72 : 0.96, morphToHalo)
+    targetBY = THREE.MathUtils.lerp(targetBY, isNarrow ? 1.02 : 0.0, morphToHalo)
+    targetScale = THREE.MathUtils.lerp(targetScale, isNarrow ? 0.68 : 0.96, morphToHalo)
 
-    // Finale'de sağ-orta panoramik beyin dönüşü (QR kartına çarpmaz)
+    // Finale'de sağ-orta panoramik beyin dönüşü (mobilde üst yarıda sakin silüet)
     targetBX = THREE.MathUtils.lerp(targetBX, isNarrow ? 0 : 0.65, this.curFinale)
     targetBY = THREE.MathUtils.lerp(targetBY, isNarrow ? 0.95 : 0.05, this.curFinale)
-    targetScale = THREE.MathUtils.lerp(targetScale, isNarrow ? 0.54 : 0.88, this.curFinale)
+    targetScale = THREE.MathUtils.lerp(targetScale, isNarrow ? 0.58 : 0.88, this.curFinale)
 
     // Açılış 3D derinlik süzülüşü + Manifesto sönümlemesi
     const finalBrainScale = Math.max(0.001, targetScale * (0.82 + introEase * 0.18) * brainOpacityScale)
@@ -551,12 +561,12 @@ export class OpticalGlassStage {
       this.capVelY *= Math.exp(-3.4 * dt)
       this.capVelX *= Math.exp(-4.2 * dt)
 
-      const baseCapScale = (isNarrow ? 0.66 : 0.90) * (1 - this.capExplode * 0.14)
+      const baseCapScale = (isNarrow ? 0.62 : 0.9) * (1 - this.capExplode * 0.14)
       const targetCapScale = baseCapScale * smoothstep(0.05, 0.72, capVis)
       this.capPos.x = THREE.MathUtils.damp(this.capPos.x, sideX, 5.2, dt)
       this.capPos.y = THREE.MathUtils.damp(
         this.capPos.y,
-        (isNarrow ? 0.35 : -0.02) + Math.sin(activeTime * 1.1) * 0.05,
+        (isNarrow ? 1.05 : -0.02) + Math.sin(activeTime * 1.1) * 0.05,
         5.5,
         dt,
       )
@@ -651,27 +661,27 @@ export class OpticalGlassStage {
     )
 
     // =========================================================================
-    // 4. ACTIVE THEORY POST-PROCESSING (Adaptif HDR Bloom + Prizma + Gren)
+    // 4. ACTIVE THEORY POST-PROCESSING (Rafine Optik Bloom + Kontrollü Prizma + Gren)
     // =========================================================================
     const darkFactor = 1 - lightSurface
     this.bloomEffect.intensity =
-      darkFactor * (0.58 + this.shockEnergy * 0.55 + audioLevel * 0.42)
+      darkFactor * (0.44 + this.shockEnergy * 0.42 + audioLevel * 0.34)
 
-    const introKick = Math.max(0, 1 - introEase) * 0.55
+    const introKick = Math.max(0, 1 - introEase) * 0.45
     const prismEnergy = Math.min(
-      0.0018,
-      Math.min(0.0012, Math.abs(this.curVel) * 0.0005) +
-        this.shockEnergy * 0.0014 +
-        this.ptrSpeed * 0.0004 +
-        audioLevel * 0.0006 +
-        introKick * 0.0012,
+      0.0014,
+      Math.min(0.0009, Math.abs(this.curVel) * 0.0004) +
+        this.shockEnergy * 0.0011 +
+        this.ptrSpeed * 0.0003 +
+        audioLevel * 0.00045 +
+        introKick * 0.0009,
     )
 
     this.chromaOffset.set(
       state.motionEnabled ? prismEnergy * darkFactor : 0,
-      state.motionEnabled ? prismEnergy * 0.45 * darkFactor : 0,
+      state.motionEnabled ? prismEnergy * 0.42 * darkFactor : 0,
     )
-    this.noiseEffect.blendMode.opacity.value = darkFactor > 0.4 ? 0.028 : 0.012
+    this.noiseEffect.blendMode.opacity.value = darkFactor > 0.4 ? 0.024 : 0.01
 
     this.renderer.info.reset()
     this.composer.render(dt)
