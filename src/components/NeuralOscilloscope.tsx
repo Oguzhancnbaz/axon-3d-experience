@@ -1,23 +1,19 @@
 import { useEffect, useRef } from 'react'
-import { soundEngine } from '../engine/sound'
 import { ORDER, onFrame } from '../engine/ticker'
 
 interface NeuralOscilloscopeProps {
   frequencyHz: number
   stimulusRate: number
-  accentHex: string
   motionEnabled: boolean
 }
 
 /**
- * Tek Tempus v1 döngüsüyle çalışan gerçek zamanlı EEG sinaptik osiloskop:
- * Seçili beyin bölgesinin frekans bandını (Gamma/Theta/Beta/Alpha/SMR),
- * canlı uyarım çarpanını ve FFT ses enerjisini keskin vektör çizgisiyle gösterir.
+ * Tek Tempus v1 döngüsüyle çalışan sessiz, yüksek hassasiyetli EEG osiloskop:
+ * Seçili beyin bölgesinin frekans bandını ve uyarım çarpanını tek imza vurgu renginde (#D2FF00) çizer.
  */
 export function NeuralOscilloscope({
   frequencyHz,
   stimulusRate,
-  accentHex,
   motionEnabled,
 }: NeuralOscilloscopeProps) {
   const pathRef = useRef<SVGPathElement>(null)
@@ -37,11 +33,9 @@ export function NeuralOscilloscope({
     const off = onFrame(({ time }) => {
       const p = paramsRef.current
       const t = p.motionEnabled ? time / 1000 : 0
-      const audio = soundEngine.getEnergy()
-      // Frekansı görsel olarak okunabilir dalga sayısına dönüştür
       const cycles = 1.6 + Math.log2(Math.max(2, p.frequencyHz)) * 0.95
-      const speed = (1.6 + (p.frequencyHz / 40) * 3.4) * p.stimulusRate
-      const amp = Math.min(18, (8.5 + p.stimulusRate * 4.5 + audio * 7.5))
+      const speed = (1.5 + (p.frequencyHz / 40) * 3.1) * p.stimulusRate
+      const amp = Math.min(17, 8 + p.stimulusRate * 4.2)
 
       let d = ''
       for (let i = 0; i <= SAMPLES; i++) {
@@ -49,8 +43,8 @@ export function NeuralOscilloscope({
         const x = (u * W).toFixed(1)
         const env = Math.sin(u * Math.PI)
         const y1 = Math.sin(u * Math.PI * 2 * cycles - t * speed)
-        const y2 = Math.sin(u * Math.PI * 2 * (cycles * 2.15) - t * speed * 1.45) * 0.35
-        const y3 = Math.cos(u * Math.PI * 2 * (cycles * 0.55) + t * 1.2) * 0.25
+        const y2 = Math.sin(u * Math.PI * 2 * (cycles * 2.1) - t * speed * 1.4) * 0.32
+        const y3 = Math.cos(u * Math.PI * 2 * (cycles * 0.55) + t * 1.1) * 0.22
         const y = (MID + (y1 + y2 + y3) * amp * env).toFixed(1)
         d += i === 0 ? `M ${x} ${y}` : ` L ${x} ${y}`
       }
@@ -63,8 +57,7 @@ export function NeuralOscilloscope({
   }, [])
 
   return (
-    <div className="relative h-12 w-full overflow-hidden rounded-lg border border-white/10 bg-black/35">
-      {/* İnce osiloskop referans çizgisi */}
+    <div className="relative h-12 w-full overflow-hidden rounded-lg border border-white/10 bg-[#0A0C0E]">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-white/8"
@@ -78,16 +71,16 @@ export function NeuralOscilloscope({
         <path
           ref={glowPathRef}
           fill="none"
-          stroke={accentHex}
-          strokeWidth="4"
+          stroke="#D2FF00"
+          strokeWidth="3.5"
           strokeLinecap="round"
-          strokeOpacity="0.22"
+          strokeOpacity="0.18"
         />
         <path
           ref={pathRef}
           fill="none"
-          stroke={accentHex}
-          strokeWidth="1.4"
+          stroke="#D2FF00"
+          strokeWidth="1.35"
           strokeLinecap="round"
         />
       </svg>

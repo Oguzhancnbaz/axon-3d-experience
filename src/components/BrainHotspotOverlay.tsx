@@ -12,9 +12,8 @@ interface BrainHotspotOverlayProps {
 }
 
 /**
- * 3D anatomik beyin loblarına kilitli minimalist optik pin katmanı:
- * - Pasif loblar yalnızca ince parlak nokta + 2 haneli kod ('02') gösterir (beyni asla kapatmaz).
- * - Aktif veya hover lob ince bir optik çizgiyle yana uzanarak tam adını gösterir.
+ * 3D anatomik beyin loblarına kilitli monokrom-karbon + #D2FF00 Volt pin katmanı:
+ * - Pasif loblar ince platin nokta + kod ('02'); aktif veya hover lob #D2FF00 Volt vurguyla açılır.
  * - Her kare doğrudan GPU translate3d ile güncellenir (0 React re-render).
  */
 export const BrainHotspotOverlay = forwardRef<BrainHotspotOverlayHandle, BrainHotspotOverlayProps>(
@@ -32,7 +31,7 @@ export const BrainHotspotOverlay = forwardRef<BrainHotspotOverlayHandle, BrainHo
             el.style.pointerEvents = 'none'
             continue
           }
-          const scale = 0.86 + p.frontness * 0.18
+          const scale = 0.86 + p.frontness * 0.16
           el.style.opacity = p.opacity.toFixed(2)
           el.style.pointerEvents = p.opacity > 0.24 ? 'auto' : 'none'
           el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-10px, -50%) scale(${scale.toFixed(3)})`
@@ -62,42 +61,37 @@ export const BrainHotspotOverlay = forwardRef<BrainHotspotOverlayHandle, BrainHo
               style={{ opacity: 0, pointerEvents: 'none' }}
               className="group fixed top-0 left-0 flex cursor-pointer items-center will-change-transform focus-visible:outline-none"
             >
-              {/* İnce optik retikül çekirdeği */}
               <span
                 className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-transform duration-300 group-hover:scale-125 ${
-                  isActive ? 'scale-110 border-white/75' : 'border-white/30'
+                  isActive
+                    ? 'scale-110 border-[#D2FF00] bg-[#D2FF00]/18 shadow-[0_0_14px_rgba(210,255,0,0.45)]'
+                    : 'border-white/30 bg-[#0E1012]/70'
                 }`}
-                style={{
-                  boxShadow: isActive ? `0 0 16px ${r.accentHex}` : 'none',
-                  backgroundColor: isActive ? `${r.accentHex}24` : 'rgba(4, 6, 11, 0.55)',
-                }}
               >
                 <span
-                  className="h-1.5 w-1.5 rounded-full"
-                  style={{
-                    backgroundColor: r.accentHex,
-                    boxShadow: `0 0 8px ${r.accentHex}`,
-                  }}
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    isActive ? 'bg-[#D2FF00]' : 'bg-white/75 group-hover:bg-[#D2FF00]'
+                  }`}
                 />
               </span>
 
-              {/* Aktif / hover durumunda ince optik bağlantı çizgisi */}
               <span
                 aria-hidden="true"
                 className={`h-px transition-all duration-300 ${
-                  isActive ? 'w-4 bg-white/45' : 'w-1.5 bg-white/20 group-hover:w-4 group-hover:bg-white/45'
+                  isActive ? 'w-4 bg-[#D2FF00]/70' : 'w-1.5 bg-white/25 group-hover:w-4 group-hover:bg-[#D2FF00]/70'
                 }`}
               />
 
-              {/* Temiz monospace etiket: pasifte sadece '02', aktif/hoverda tam lob adı */}
               <span
                 className={`font-mono-code inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] tracking-[0.14em] whitespace-nowrap uppercase backdrop-blur-md transition-all duration-300 ${
                   isActive
-                    ? 'border-white/28 bg-[#04060B]/88 text-white'
-                    : 'border-white/14 bg-[#04060B]/65 text-white/70 group-hover:border-white/35 group-hover:bg-[#04060B]/88 group-hover:text-white'
+                    ? 'border-[#D2FF00]/45 bg-[#0E1012]/90 text-white'
+                    : 'border-white/14 bg-[#0E1012]/75 text-white/70 group-hover:border-white/35 group-hover:text-white'
                 }`}
               >
-                <span style={{ color: r.accentHex }}>{r.code}</span>
+                <span className={isActive ? 'text-[#D2FF00]' : 'text-white/55 group-hover:text-[#D2FF00]'}>
+                  {r.code}
+                </span>
                 <span
                   className={`overflow-hidden transition-all duration-300 ${
                     isActive

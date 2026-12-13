@@ -315,9 +315,9 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
   const helixGeoA = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(helixPtsA), 56, 0.015, 8, false)
   const helixGeoB = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(helixPtsB), 56, 0.015, 8, false)
   const helixStrandMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#8bb6ff'),
-    emissive: new THREE.Color('#2F6BFF'),
-    emissiveIntensity: 1.5,
+    color: new THREE.Color('#dce2de'),
+    emissive: new THREE.Color('#D2FF00'),
+    emissiveIntensity: 1.15,
     metalness: 0.6,
     roughness: 0.22,
   })
@@ -329,12 +329,12 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
   const beadGeo = new THREE.SphereGeometry(0.056, 16, 12)
   const beadMat = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color('#ffffff'),
-    metalness: 0.35,
+    metalness: 0.42,
     roughness: 0.14,
     clearcoat: 1.0,
     clearcoatRoughness: 0.08,
-    emissive: new THREE.Color('#284b9e'),
-    emissiveIntensity: 0.55,
+    emissive: new THREE.Color('#2a3022'),
+    emissiveIntensity: 0.35,
     envMapIntensity: 2.0,
   })
   const beadsMesh = new THREE.InstancedMesh(beadGeo, beadMat, BEAD_COUNT)
@@ -344,9 +344,9 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
 
   const beads: MicroBeadSpec[] = []
   const tmpColor = new THREE.Color()
-  const cCobalt = new THREE.Color('#67d8e8')
-  const cAmber = new THREE.Color('#ebb96b')
-  const cPlatinum = new THREE.Color('#f4f7fb')
+  const cCobalt = new THREE.Color('#8e959c')
+  const cAmber = new THREE.Color('#D2FF00')
+  const cPlatinum = new THREE.Color('#f1f3f2')
 
   for (let i = 0; i < BEAD_COUNT; i++) {
     // Cam hazne içinde organik dolu dağılım (y: 0.08..1.18, r < 0.42)
