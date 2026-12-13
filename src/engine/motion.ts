@@ -11,18 +11,16 @@ export interface Motion {
 }
 
 /**
- * Lenis + GSAP + ScrollTrigger'ı Tempus döngüsüne bağlar.
- * - Lenis `autoRaf: false`: kendi RAF'ını açmaz.
- * - GSAP'in dahili ticker'ı söndürülür; `gsap.updateRoot` Tempus'tan sürülür.
- * Çağıran taraf `destroy()` ile temizlemek zorundadır (React effect cleanup).
+ * Lenis + GSAP + ScrollTrigger'ı Tempus v1 tek RAF döngüsüne bağlar.
+ * Windows MinAnimate=0 gibi sistem ayarlarının canlı demoyu dondurmaması için
+ * smoothWheel varsayılan aktiftir; kullanıcı UI'daki MOTION anahtarıyla kapatabilir.
  */
 export function createMotion(): Motion {
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
   const lenis = new Lenis({
     autoRaf: false,
     anchors: true,
-    smoothWheel: !reduced,
+    smoothWheel: true,
+    lerp: 0.09,
   })
 
   gsap.ticker.lagSmoothing(0)
