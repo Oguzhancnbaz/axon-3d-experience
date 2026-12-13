@@ -53,6 +53,8 @@ export interface BiotechCapsuleRig {
     tiltZ?: number
     /** 0: henüz oluşmadı, 1: tamamen kenetlenmiş kapsül */
     assemble?: number
+    /** 0: tam görünür, 1: beyaz sayfaya geçerken mühürlü halde optik süzülüşle kayboldu */
+    exitFade?: number
   }) => void
   dispose: () => void
 }
@@ -150,6 +152,7 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
       uLightBlend: { value: 0 },
       uTime: { value: 0 },
       uAssemble: { value: 1 },
+      uExitFade: { value: 0 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vNormalW;
@@ -168,6 +171,7 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
       uniform float uLightBlend;
       uniform float uTime;
       uniform float uAssemble;
+      uniform float uExitFade;
       varying vec3 vNormalW;
       varying vec3 vViewDir;
       varying vec3 vLocalPos;
@@ -228,7 +232,7 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
         float condenseFrost = exp(-pow((vLocalPos.y - band) * 14.0, 2.0)) *
           (1.0 - smoothstep(0.82, 1.0, uAssemble)) * step(0.01, uAssemble);
         col = mix(col, vec3(0.94, 0.90, 0.82), condenseFrost * 0.72);
-        alpha = max(alpha * reveal, condenseFrost * 0.38);
+        alpha = max(alpha * reveal, condenseFrost * 0.38) * (1.0 - uExitFade);
         gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.92));
       }
     `,
@@ -733,6 +737,7 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
     tiltX = 0,
     tiltZ = 0,
     assemble = 1,
+    exitFade = 0,
   }) => {
     const e = Math.max(0, Math.min(1, explode))
     const smoothE = e * e * (3 - 2 * e)
@@ -740,6 +745,7 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
     const asm = Math.max(0, Math.min(1, assemble))
     const asmEase = sstep(0, 1, asm)
     const unAsm = 1 - asmEase
+    const exitVis = 1 - sstep(0, 1, exitFade)
 
     // 3 Aşamalı Hassas Bayonet (Süngü) Kilit Koreografisi:
     // - Açıkta ve oluşumda üst cam kubbe & alt seramik gövde hidrolik ağırlıkla ayrılır/kenetlenir
@@ -782,10 +788,10 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
     liquidMat.uniforms.uFillLevel.value = THREE.MathUtils.lerp(-0.52, 0.22 + (dosageDensity - 1.0) * 0.08, liquidFillT)
     liquidMat.uniforms.uTilt.value.set(sloshX, sloshZ)
     liquidMat.uniforms.uAccent.value.copy(accentColor)
-    liquidMat.uniforms.uOpacity.value = ampouleFade
+    liquidMat.uniforms.uOpacity.value = ampouleFade * exitVis
     liquidMat.uniforms.uLightBlend.value = lightBlend
 
-    innerAmpouleMat.uniforms.uOpacity.value = ampouleFade
+    innerAmpouleMat.uniforms.uOpacity.value = ampouleFade * exitVis
     innerAmpouleMat.uniforms.uLightBlend.value = lightBlend
 
     // Dış cam & seramik kabuk güncellemesi
@@ -793,19 +799,20 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
     glassRimMat.uniforms.uLightBlend.value = lightBlend
     glassRimMat.uniforms.uTime.value = timeSec
     glassRimMat.uniforms.uAssemble.value = glassCondense
+    glassRimMat.uniforms.uExitFade.value = 1 - exitVis
     glassOuterMat.color.copy(glassDarkTint).lerp(glassLightTint, lightBlend)
-    glassOuterMat.opacity = THREE.MathUtils.lerp(0.085, 0.15, lightBlend) * glassCondense
+    glassOuterMat.opacity = THREE.MathUtils.lerp(0.085, 0.15, lightBlend) * glassCondense * exitVis
 
     titaniumMat.color.copy(ceramicDarkTint).lerp(ceramicLightTint, lightBlend * 0.45)
-    titaniumMat.opacity = shellFade
-    collarMat.opacity = shellFade
-    grooveMat.opacity = Math.max(shellFade, ampouleFade * 0.85)
-    lockRingMat.opacity = shellFade
+    titaniumMat.opacity = shellFade * exitVis
+    collarMat.opacity = shellFade * exitVis
+    grooveMat.opacity = Math.max(shellFade, ampouleFade * 0.85) * exitVis
+    lockRingMat.opacity = shellFade * exitVis
     // Neon parlaması yerine kilitlenme anında fırçalanmış metalde hafif doğal ışık yansıması
-    lockRingMat.emissiveIntensity = 0.06 + lockGlint * 0.42
+    lockRingMat.emissiveIntensity = (0.06 + lockGlint * 0.42) * exitVis
 
-    beadMat.opacity = beadFade
-    shadowMat.opacity = lightBlend * 0.26 * shellFade
+    beadMat.opacity = beadFade * exitVis
+    shadowMat.opacity = lightBlend * 0.26 * shellFade * exitVis
 
     const openFactor = smoothE
     const activeScaleBoost = 0.88 + dosageDensity * 0.14

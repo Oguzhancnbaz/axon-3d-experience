@@ -324,7 +324,7 @@ export function App() {
         smLight += (targetLight - smLight) * k
       }
 
-      const t = sstep(0.18, 0.82, smLight)
+      const t = sstep(0.28, 0.86, smLight)
       const bg = mixRgb(CARBON, PAPER, t)
       const tf = sstep(0.32, 0.68, t)
       const fg = mixRgb(FG_DARK.fg, FG_LIGHT.fg, tf)
@@ -497,7 +497,7 @@ export function App() {
       triggers.push(
         ScrollTrigger.create({
           trigger: manifestoSecRef.current,
-          start: 'top 82%',
+          start: 'top 98%',
           end: 'top 24%',
           scrub: true,
           onUpdate: (self) => {
