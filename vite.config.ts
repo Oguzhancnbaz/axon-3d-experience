@@ -5,4 +5,7 @@ import { defineConfig } from 'vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  server: {
+    allowedHosts: ['sb-eshr5k8ki09w.vercel.run'],
+  },
 })
