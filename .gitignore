@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Yerel ajan kancaları (otomatik komut çalıştıranlar projeye girmesin)
+.codex/
