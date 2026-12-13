@@ -270,6 +270,11 @@ export class OpticalGlassStage {
       if (isNarrow) sScale *= 0.68
       sScale *= synapseVis
 
+      const stacked = window.innerWidth < 768
+      const intro = 1 - this.curMechBlend
+      sx = THREE.MathUtils.lerp(sx, stacked ? 0 : -halfH * this.camera.aspect * .47, intro)
+      sScale *= THREE.MathUtils.lerp(1, stacked ? .59 : Math.min(1, this.camera.aspect / 1.55), intro)
+
       const rotYBase =
         activeTime * (state.synapseMode === 'slowmo' ? 0.08 : 0.22) +
         this.curMechBlend * 0.65 +
@@ -282,7 +287,7 @@ export class OpticalGlassStage {
       const rotZBase = -this.curPtr.x * 0.1 + clamp(this.curVel * 0.18, -0.22, 0.22)
 
       this.synPos.x = THREE.MathUtils.damp(this.synPos.x, sx, 5.2, dt)
-      this.synPos.y = THREE.MathUtils.damp(this.synPos.y, sy, 5.2, dt)
+      this.synPos.y = THREE.MathUtils.damp(this.synPos.y, sy + (stacked ? halfH * .428 * intro : 0), 5.2, dt)
       this.synScale = THREE.MathUtils.damp(this.synScale, sScale, 5.5, dt)
       this.synRot.x = THREE.MathUtils.damp(this.synRot.x, rotXBase + this.synFlingX, 6.0, dt)
       this.synRot.y = THREE.MathUtils.damp(this.synRot.y, rotYBase + this.synFlingY, 6.0, dt)
