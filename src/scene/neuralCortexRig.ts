@@ -9,6 +9,8 @@ export interface NeuralCortexUpdateParams {
   pointerWorld: THREE.Vector3
   pointerActive: number
   activeRegion: number
+  /** 0: Faz I (gamma), 1: Faz II (theta), 2: Onarım (delta) -> eliptik şekil armonisi */
+  capsulePhaseIdx?: number
   focusMix: number
   morphToHalo: number
   haloDisperse: number
@@ -21,6 +23,41 @@ export interface NeuralCortexUpdateParams {
   motionScale: number
   pixelRatio: number
 }
+
+interface EllipticalOrbitPreset {
+  tiltA: [number, number]
+  eccA: [number, number]
+  tiltB: [number, number]
+  eccB: [number, number]
+  waveAmp: number
+  waveFreq: number
+}
+
+// 5 Kortikal Bölge İçin Özgün 3D Eliptik Yörünge Formları
+const REGION_ORBIT_SHAPES: ReadonlyArray<EllipticalOrbitPreset> = [
+  // 0: Prefrontal — keskin diyagonal altın oran elipsi
+  { tiltA: [0.32, -0.18], eccA: [1.38, 0.8], tiltB: [-0.26, 0.16], eccB: [1.14, 0.94], waveAmp: 0.08, waveFreq: 2.0 },
+  // 1: Hipokampus — dalgalı bellek eyeri elipsi
+  { tiltA: [0.46, 0.24], eccA: [1.22, 1.1], tiltB: [-0.32, -0.22], eccB: [1.36, 0.84], waveAmp: 0.24, waveFreq: 3.0 },
+  // 2: Parietal — yüksek kubbeli dikey meridyen elipsi
+  { tiltA: [0.64, -0.06], eccA: [1.04, 1.34], tiltB: [0.14, 0.3], eccB: [1.38, 0.88], waveAmp: 0.14, waveFreq: 2.0 },
+  // 3: Limbik — ters eğimli sakin çanak elipsi
+  { tiltA: [-0.4, 0.28], eccA: [1.34, 0.9], tiltB: [0.28, -0.24], eccB: [1.16, 1.06], waveAmp: 0.18, waveFreq: 2.0 },
+  // 4: Serebellum — derin armonik çapraz denge elipsi
+  { tiltA: [0.2, 0.44], eccA: [1.46, 0.74], tiltB: [-0.46, -0.16], eccB: [1.06, 1.24], waveAmp: 0.26, waveFreq: 4.0 },
+]
+
+// 3 Kapsül Fazı (Faz I / Faz II / Onarım) için ek eliptik modülasyon
+const PHASE_ORBIT_MODS: ReadonlyArray<{
+  dTiltA: [number, number]
+  mEccA: [number, number]
+  dTiltB: [number, number]
+  dWave: number
+}> = [
+  { dTiltA: [0, 0], mEccA: [1.0, 1.0], dTiltB: [0, 0], dWave: 0 },
+  { dTiltA: [0.22, 0.28], mEccA: [0.92, 1.18], dTiltB: [-0.18, 0.22], dWave: 0.14 },
+  { dTiltA: [-0.38, 0.22], mEccA: [1.12, 0.84], dTiltB: [0.28, -0.16], dWave: 0.06 },
+]
 
 export interface NeuralCortexRig {
   root: THREE.Group
@@ -211,35 +248,44 @@ export function createNeuralCortexRig(): NeuralCortexRig {
     seeds[i3 + 2] = fold
 
     // =========================================================================
-    // TEK DÜZLEM LAMİNAR İPEK AKIM DALGASI + SAKİN DERİNLİK BOKEH TOZU
-    // (Çapraz atom logosu halkaları TAMAMEN KALDIRILDI — sakin mimari akışkan alan!)
+    // BÖLGE VE FAZA GÖRE ŞEKİL DEĞİŞTİREN 2-KATMANLI MİMARİ ELİPTİK AKIM + BOKEH
     // =========================================================================
     const layerRoll = rand()
-    if (layerRoll < 0.78) {
-      // %78: Tek bütünsel, nazikçe dalgalanan laminar logaritmik ipek akımı (kapsül merkezi boş)
-      const s = Math.pow(rand(), 0.78)
-      const r = 1.42 + s * 2.05
+    if (layerRoll < 0.68) {
+      // %68: Birincil heykelsi eliptik ipek bandı (seçilen bölge/faza göre canlı şekillenir)
+      const s = Math.pow(rand(), 0.8)
+      const r = 1.42 + s * 1.9
       const arm = i % 2
-      const spread = (rand() - 0.5 + (rand() - 0.5)) * (0.34 + s * 0.45)
-      const spiralAng = arm * Math.PI + s * 3.1 + spread
-      const keplerSpeed = 0.085 / Math.pow(r, 0.65)
-      const vertOffset = (rand() - 0.5) * (0.09 + s * 0.14)
+      const spread = (rand() - 0.5 + (rand() - 0.5)) * (0.28 + s * 0.36)
+      const spiralAng = arm * Math.PI + s * 3.4 + spread
+      const keplerSpeed = 0.095 / Math.pow(r, 0.66)
+      const vertOffset = (rand() - 0.5) * (0.075 + s * 0.11)
       orbitSpec[i3] = r
       orbitSpec[i3 + 1] = spiralAng
       orbitSpec[i3 + 2] = keplerSpeed
       orbitExtra[i3] = vertOffset
-      orbitExtra[i3 + 1] = Math.exp(-spread * spread * 6.5) * (1.0 - s * 0.45)
-      orbitExtra[i3 + 2] = 0 // Tek laminar akış düzlemi
-    } else {
-      // %22: Derin uzay sinematik bokeh mikro-parçacıkları (çizgi karmaşası yok!)
-      const r = 1.75 + rand() * 2.15
+      orbitExtra[i3 + 1] = Math.exp(-spread * spread * 8.0) * (1.0 - s * 0.4)
+      orbitExtra[i3 + 2] = 0 // Birincil elips düzlemi (uTiltA / uEccA)
+    } else if (layerRoll < 0.90) {
+      // %22: İkincil ince armonik karşı-elips yayı (seçilen bölge/faza göre farklı eğimde açılır)
+      const r = 1.72 + (rand() - 0.5) * 0.24
       const ang = rand() * Math.PI * 2
       orbitSpec[i3] = r
       orbitSpec[i3 + 1] = ang
-      orbitSpec[i3 + 2] = 0.032
-      orbitExtra[i3] = (rand() - 0.5) * 2.4
-      orbitExtra[i3 + 1] = 0.24
-      orbitExtra[i3 + 2] = 1 // Sessiz arka plan bokeh alanı
+      orbitSpec[i3 + 2] = -0.068
+      orbitExtra[i3] = (rand() - 0.5) * 0.055
+      orbitExtra[i3 + 1] = 0.62
+      orbitExtra[i3 + 2] = 1 // İkincil armonik elips (uTiltB / uEccB)
+    } else {
+      // %10: Sessiz derin uzay bokeh parçacıkları
+      const r = 1.85 + rand() * 2.1
+      const ang = rand() * Math.PI * 2
+      orbitSpec[i3] = r
+      orbitSpec[i3 + 1] = ang
+      orbitSpec[i3 + 2] = 0.028
+      orbitExtra[i3] = (rand() - 0.5) * 2.3
+      orbitExtra[i3 + 1] = 0.22
+      orbitExtra[i3 + 2] = 2 // Derin bokeh alanı
     }
 
     if (roll < 0.91 && fold > 0.58 && surfaceHubs.length < 260 && rand() < 0.022) {
@@ -279,6 +325,12 @@ export function createNeuralCortexRig(): NeuralCortexRig {
       uMotion: { value: 1.0 },
       uPointer: { value: new THREE.Vector3(0, 0, 10) },
       uPointerActive: { value: 0 },
+      uTiltA: { value: new THREE.Vector2(0.32, -0.18) },
+      uEccA: { value: new THREE.Vector2(1.38, 0.8) },
+      uTiltB: { value: new THREE.Vector2(-0.26, 0.16) },
+      uEccB: { value: new THREE.Vector2(1.14, 0.94) },
+      uWaveAmp: { value: 0.08 },
+      uWaveFreq: { value: 2.0 },
     },
     vertexShader: /* glsl */ `
       attribute vec3 aSymQuestion;
@@ -303,6 +355,12 @@ export function createNeuralCortexRig(): NeuralCortexRig {
       uniform float uMotion;
       uniform vec3 uPointer;
       uniform float uPointerActive;
+      uniform vec2 uTiltA;
+      uniform vec2 uEccA;
+      uniform vec2 uTiltB;
+      uniform vec2 uEccB;
+      uniform float uWaveAmp;
+      uniform float uWaveFreq;
 
       varying float vVolt;
       varying float vFocus;
@@ -337,12 +395,17 @@ export function createNeuralCortexRig(): NeuralCortexRig {
 
         vec3 orbPos;
         if (planeId < 0.5) {
-          // Tek bütünsel laminar ipek dalgası (çapraz atom halkası YOK!)
-          float silkWave = sin(orbAng * 2.0 + orbR * 1.35 - uTime * 0.28 * uMotion) * 0.14;
-          vec3 flatE = vec3(cos(orbAng) * orbR * 1.24, orbY + silkWave, sin(orbAng) * orbR * 0.92);
-          orbPos = rotateZ(rotateX(flatE, 0.30), -0.14);
+          // Birincil bölge/faz duyarlı heykelsi eliptik ipek dalgası
+          float silkWave = sin(orbAng * uWaveFreq + orbR * 1.25 - uTime * 0.28 * uMotion) * uWaveAmp;
+          vec3 flatE = vec3(cos(orbAng) * orbR * uEccA.x, orbY + silkWave, sin(orbAng) * orbR * uEccA.y);
+          orbPos = rotateZ(rotateX(flatE, uTiltA.x), uTiltA.y);
+        } else if (planeId < 1.5) {
+          // İkincil ince armonik karşı-elips yayı (seçilen bölge/faza göre canlı eğilir)
+          float subWave = cos(orbAng * uWaveFreq - uTime * 0.22 * uMotion) * (uWaveAmp * 0.65);
+          vec3 flatE = vec3(cos(orbAng) * orbR * uEccB.x, orbY + subWave, sin(orbAng) * orbR * uEccB.y);
+          orbPos = rotateZ(rotateX(flatE, uTiltB.x), uTiltB.y);
         } else {
-          // Sakin sinematik derinlik bokeh parçacıkları
+          // Sessiz derin uzay bokeh parçacıkları
           orbPos = vec3(
             cos(orbAng) * orbR,
             orbY + sin(uTime * 0.22 * uMotion + phase) * 0.08,
@@ -613,29 +676,24 @@ export function createNeuralCortexRig(): NeuralCortexRig {
   root.add(fiberLines)
 
   // =========================================================================
-  // 3. TEK ZARİF MİMARİ UFUK KONTUR YAYI (Laminar akımla eş düzlem, fısıltı inceliğinde — 1 Draw Call)
+  // 3. BÖLGE VE FAZA GÖRE CANLI BÜKÜLEN 2 İNCE MİMARİ ELİPS KONTUR HATTI (1 Draw Call)
   // =========================================================================
   const orbitTracksPos: number[] = []
-  const orbitTracksMeta: number[] = []
-  const TRACK_SPECS = [
-    { rx: 1.82 * 1.24, rz: 1.82 * 0.92, tiltX: 0.3, tiltZ: -0.14, speed: 0.036 },
+  const orbitTracksMeta: number[] = [] // [uAlong01, ringIndex (0=A, 1=B), radius]
+  const TRACK_RINGS = [
+    { radius: 1.76, ringIdx: 0 },
+    { radius: 1.72, ringIdx: 1 },
   ]
   const TRACK_SEGS = 128
-  const v0 = new THREE.Vector3()
-  const v1 = new THREE.Vector3()
-  const euler = new THREE.Euler()
 
-  TRACK_SPECS.forEach((tr, rIdx) => {
-    euler.set(tr.tiltX, 0, tr.tiltZ, 'ZXY')
+  TRACK_RINGS.forEach((tr) => {
     for (let s = 0; s < TRACK_SEGS; s++) {
       const u0 = s / TRACK_SEGS
       const u1 = (s + 1) / TRACK_SEGS
       const a0 = u0 * Math.PI * 2
       const a1 = u1 * Math.PI * 2
-      v0.set(Math.cos(a0) * tr.rx, 0, Math.sin(a0) * tr.rz).applyEuler(euler)
-      v1.set(Math.cos(a1) * tr.rx, 0, Math.sin(a1) * tr.rz).applyEuler(euler)
-      orbitTracksPos.push(v0.x, v0.y, v0.z, v1.x, v1.y, v1.z)
-      orbitTracksMeta.push(u0, rIdx, tr.speed, u1, rIdx, tr.speed)
+      orbitTracksPos.push(Math.cos(a0), 0, Math.sin(a0), Math.cos(a1), 0, Math.sin(a1))
+      orbitTracksMeta.push(u0, tr.ringIdx, tr.radius, u1, tr.ringIdx, tr.radius)
     }
   })
 
@@ -653,21 +711,58 @@ export function createNeuralCortexRig(): NeuralCortexRig {
       uDisperse: { value: 0 },
       uMotion: { value: 1.0 },
       uAccent: { value: new THREE.Color('#89B8A0') },
+      uTiltA: { value: new THREE.Vector2(0.32, -0.18) },
+      uEccA: { value: new THREE.Vector2(1.38, 0.8) },
+      uTiltB: { value: new THREE.Vector2(-0.26, 0.16) },
+      uEccB: { value: new THREE.Vector2(1.14, 0.94) },
+      uWaveAmp: { value: 0.08 },
+      uWaveFreq: { value: 2.0 },
     },
     vertexShader: /* glsl */ `
       attribute vec3 aTrackMeta;
+      uniform float uTime;
       uniform float uMorph;
       uniform float uDisperse;
+      uniform float uMotion;
+      uniform vec2 uTiltA;
+      uniform vec2 uEccA;
+      uniform vec2 uTiltB;
+      uniform vec2 uEccB;
+      uniform float uWaveAmp;
+      uniform float uWaveFreq;
       varying float vAlong;
       varying float vRingIdx;
       varying float vSpeed;
 
+      vec3 tRotX(vec3 v, float a) {
+        float c = cos(a), s = sin(a);
+        return vec3(v.x, v.y * c - v.z * s, v.y * s + v.z * c);
+      }
+      vec3 tRotZ(vec3 v, float a) {
+        float c = cos(a), s = sin(a);
+        return vec3(v.x * c - v.y * s, v.x * s + v.y * c, v.z);
+      }
+
       void main() {
         vAlong = aTrackMeta.x;
         vRingIdx = aTrackMeta.y;
-        vSpeed = aTrackMeta.z;
-        float sc = (0.72 + smoothstep(0.15, 1.0, uMorph) * 0.28) * (1.0 + uDisperse * 1.45);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position * sc, 1.0);
+        float r = aTrackMeta.z;
+        float ang = vAlong * 6.2831853;
+        vSpeed = vRingIdx < 0.5 ? 0.042 : -0.034;
+
+        vec3 p;
+        if (vRingIdx < 0.5) {
+          float w = sin(ang * uWaveFreq + r * 1.25 - uTime * 0.28 * uMotion) * uWaveAmp;
+          vec3 flatP = vec3(position.x * r * uEccA.x, w, position.z * r * uEccA.y);
+          p = tRotZ(tRotX(flatP, uTiltA.x), uTiltA.y);
+        } else {
+          float w = cos(ang * uWaveFreq - uTime * 0.22 * uMotion) * (uWaveAmp * 0.65);
+          vec3 flatP = vec3(position.x * r * uEccB.x, w, position.z * r * uEccB.y);
+          p = tRotZ(tRotX(flatP, uTiltB.x), uTiltB.y);
+        }
+
+        float sc = (0.72 + smoothstep(0.15, 1.0, uMorph) * 0.28) * (1.0 + uDisperse * 1.35);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p * sc, 1.0);
       }
     `,
     fragmentShader: /* glsl */ `
@@ -775,11 +870,33 @@ export function createNeuralCortexRig(): NeuralCortexRig {
   let wQuestion = 0
   let wX = 0
   let wInsta = 0
+  const curTiltA = new THREE.Vector2(0.32, -0.18)
+  const curEccA = new THREE.Vector2(1.38, 0.8)
+  const curTiltB = new THREE.Vector2(-0.26, 0.16)
+  const curEccB = new THREE.Vector2(1.14, 0.94)
+  let curWaveAmp = 0.08
+  let curWaveFreq = 2.0
 
   const update = (p: NeuralCortexUpdateParams) => {
     const dt = Math.min(0.05, Math.max(0.001, p.dt))
     const k = 1 - Math.exp(-5.5 * dt)
     const regIdx = Math.max(0, Math.min(SITE_CONFIG.atlas.regions.length - 1, Math.round(p.activeRegion)))
+    const phaseIdx = Math.max(0, Math.min(PHASE_ORBIT_MODS.length - 1, Math.round(p.capsulePhaseIdx ?? 0)))
+
+    // Seçilen beyin bölgesi (0..4) + kapsül fazına (0..2) göre canlı 3D eliptik form sönümlemesi!
+    const regShape = REGION_ORBIT_SHAPES[regIdx] ?? REGION_ORBIT_SHAPES[0]
+    const phMod = PHASE_ORBIT_MODS[phaseIdx] ?? PHASE_ORBIT_MODS[0]
+    const orbitLambda = 3.4
+    curTiltA.x = THREE.MathUtils.damp(curTiltA.x, regShape.tiltA[0] + phMod.dTiltA[0], orbitLambda, dt)
+    curTiltA.y = THREE.MathUtils.damp(curTiltA.y, regShape.tiltA[1] + phMod.dTiltA[1], orbitLambda, dt)
+    curEccA.x = THREE.MathUtils.damp(curEccA.x, regShape.eccA[0] * phMod.mEccA[0], orbitLambda, dt)
+    curEccA.y = THREE.MathUtils.damp(curEccA.y, regShape.eccA[1] * phMod.mEccA[1], orbitLambda, dt)
+    curTiltB.x = THREE.MathUtils.damp(curTiltB.x, regShape.tiltB[0] + phMod.dTiltB[0], orbitLambda, dt)
+    curTiltB.y = THREE.MathUtils.damp(curTiltB.y, regShape.tiltB[1] + phMod.dTiltB[1], orbitLambda, dt)
+    curEccB.x = THREE.MathUtils.damp(curEccB.x, regShape.eccB[0], orbitLambda, dt)
+    curEccB.y = THREE.MathUtils.damp(curEccB.y, regShape.eccB[1], orbitLambda, dt)
+    curWaveAmp = THREE.MathUtils.damp(curWaveAmp, regShape.waveAmp + phMod.dWave, orbitLambda, dt)
+    curWaveFreq = THREE.MathUtils.damp(curWaveFreq, regShape.waveFreq, orbitLambda, dt)
 
     // Igloo tarzı 4 hedefli kesintisiz ağırlık sönümlemesi (yarıda hedef değişse bile 0 sıçrama!)
     const symMix = Math.max(0, Math.min(1, p.finaleSymbolMix))
@@ -815,6 +932,12 @@ export function createNeuralCortexRig(): NeuralCortexRig {
     uP.uMotion.value = p.motionScale
     uP.uPointer.value.copy(p.pointerWorld)
     uP.uPointerActive.value = p.pointerActive
+    uP.uTiltA.value.copy(curTiltA)
+    uP.uEccA.value.copy(curEccA)
+    uP.uTiltB.value.copy(curTiltB)
+    uP.uEccB.value.copy(curEccB)
+    uP.uWaveAmp.value = curWaveAmp
+    uP.uWaveFreq.value = curWaveFreq
 
     const brainShellHide = Math.min(1, Math.max(p.morphToHalo, symbolActive * 1.35))
     const uF = fiberMat.uniforms
@@ -832,6 +955,12 @@ export function createNeuralCortexRig(): NeuralCortexRig {
     uT.uDisperse.value = p.haloDisperse
     uT.uMotion.value = p.motionScale
     uT.uAccent.value.copy(p.accentColor)
+    uT.uTiltA.value.copy(curTiltA)
+    uT.uEccA.value.copy(curEccA)
+    uT.uTiltB.value.copy(curTiltB)
+    uT.uEccB.value.copy(curEccB)
+    uT.uWaveAmp.value = curWaveAmp
+    uT.uWaveFreq.value = curWaveFreq
     orbitTracks.visible = p.morphToHalo > 0.25 && p.haloDisperse < 0.98
 
     const fc = SITE_CONFIG.atlas.regions[regIdx].focusCenter

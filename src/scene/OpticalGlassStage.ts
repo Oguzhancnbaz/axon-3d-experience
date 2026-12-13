@@ -185,6 +185,7 @@ export class OpticalGlassStage {
   private capRot = new THREE.Euler(0.14, -0.35, -0.18)
   private capScale = 0.001
   private capBirth = 0
+  private capExit = 0
   private capExplode = 0
   private capAutoSpinY = 0
   private capSpinY = 0
@@ -372,6 +373,7 @@ export class OpticalGlassStage {
     this.curFinale = 0
     this.capScale = 0.001
     this.capBirth = 0
+    this.capExit = 0
     this.capsuleRig.root.visible = false
     this.conduitRig.root.visible = false
     this.uiDissolveRig.root.visible = false
@@ -387,12 +389,11 @@ export class OpticalGlassStage {
     this.curManifestoProg = clamp01(state.manifestoProgress)
     this.curFinale = clamp01(state.finaleBlend)
     const manifestoClean = clamp01(this.curManifesto) * clamp01(1 - this.curFinale * 1.75)
-    const capVis =
-      Math.max(smoothstep(0.46, 0.88, this.curMorphBridge), this.curCapsule) *
-      (1 - smoothstep(0.0, 0.56, manifestoClean)) *
-      clamp01(1 - this.curFinale * 2.8)
-    this.capBirth = capVis
-    if (capVis < 0.024) {
+    const capEntry = Math.max(smoothstep(0.32, 0.88, this.curMorphBridge), this.curCapsule)
+    const capExitT = Math.max(smoothstep(0.0, 0.4, manifestoClean), smoothstep(0.0, 0.25, this.curFinale))
+    this.capBirth = capEntry
+    this.capExit = capExitT
+    if (capEntry < 0.024 || capExitT > 0.985) {
       this.capScale = 0.001
       this.capsuleRig.root.visible = false
     }
@@ -698,9 +699,9 @@ export class OpticalGlassStage {
       this.ptrWorld.lerp(this.hitPoint, 1 - Math.exp(-14 * dt))
     }
 
-    // Beyaz bölüme (Galeri Kağıdı) geçişi kapsülün yukarı süzülüp erimesiyle tam senkronize et
+    // Beyaz bölüme (Galeri Kağıdı) geçişi kapsülün sakin derinlik çözünmesinden hemen sonra başlar
     const manifestoClean = clamp01(this.curManifesto) * clamp01(1 - this.curFinale * 1.75)
-    const lightSurface = smoothstep(0.18, 0.82, manifestoClean)
+    const lightSurface = smoothstep(0.28, 0.86, manifestoClean)
 
     // 1A. Lusion Tarzı Kaydırmayla Çizilen 3D Uzamsal Sinaptik Akson Şeridi (Beyaz Bölüm -> Finale Beyin Sapı Birleşmesi!)
     const conduitEnter = smoothstep(0.14, 0.56, this.curManifesto)
@@ -800,8 +801,8 @@ export class OpticalGlassStage {
     const bridgeToHalo = smoothstep(0.08, 0.58, this.curMorphBridge)
     const morphRaw = Math.max(bridgeToHalo, clamp01(this.curCapsule)) * clamp01(1 - this.curFinale * 1.35)
     const morphToHalo = smoothstep(0.04, 0.92, morphRaw)
-    // Beyaz sayfaya geçerken elips yörünge zarifçe ekran dışına genişleyip erir (aniden yok olmaz!)
-    const haloDisperse = smoothstep(0.05, 0.58, manifestoClean)
+    // Beyaz sayfaya geçerken eliptik ipek alanı kapsül çıkışıyla tam eşzamanlı genişleyip erir
+    const haloDisperse = smoothstep(isNarrow ? 0.0 : 0.08, isNarrow ? 0.34 : 0.56, manifestoClean)
     // Finale'de beyin karanlıktan yeniden pürüzsüzce doğar!
     const finaleRebirth = smoothstep(0.18, 0.85, this.curFinale)
     const brainOpacityScale = Math.max(1 - haloDisperse, finaleRebirth)
@@ -906,12 +907,15 @@ export class OpticalGlassStage {
       this.cortexRig.root.scale.setScalar(this.brainScale)
       this.cortexRig.root.updateMatrixWorld()
 
+      const capsulePhaseIdx =
+        state.capsuleProfile === 'gamma' ? 0 : state.capsuleProfile === 'theta' ? 1 : 2
       this.cortexRig.update({
         timeSec: activeTime,
         dt,
         pointerWorld: this.ptrWorld,
         pointerActive: this.pointerActive * (1 - morphToHalo * 0.65),
         activeRegion: regIdx,
+        capsulePhaseIdx,
         focusMix: atlasLock,
         morphToHalo,
         haloDisperse: haloDisperse * (1 - finaleRebirth),
@@ -924,30 +928,45 @@ export class OpticalGlassStage {
       })
     }
 
-    // 3. MAT SERAMİK & OPTİK CAM 3D KAPSÜL (Elips Yörüngeyle Aynı Merkezde 3 Aşamada Oluşur!)
+    // 3. DUOCAP® KAPSÜL: Giriş oluşumu (capBirth) ve beyaz sayfaya sakin mühürlü çıkış (capExit) AYRI!
+    //    Mobilde kart yukarı kaymaya başladığı ilk pikselde (0.0..0.24) kapsül derinliğe eriyip temizce çekilir;
+    //    böylece yükselen kart ASLA kapsülün yüzüne çarpmaz!
     const bridgeCapBirth = smoothstep(0.32, 0.88, this.curMorphBridge)
-    const capPresence = Math.max(bridgeCapBirth, clamp01(this.curCapsule))
-    const capExitEase = smoothstep(0.0, 0.56, manifestoClean)
-    const capVis = capPresence * (1 - capExitEase) * clamp01(1 - this.curFinale * 2.8)
-    const capWasHidden = this.capBirth < 0.025
-    const capFadeLambda = capVis > this.capBirth ? 3.2 : capVis < 0.005 ? 6.8 : 3.6
-    this.capBirth = THREE.MathUtils.damp(this.capBirth, capVis, capFadeLambda, dt)
-    if (this.capBirth < 0.024 && capVis < 0.004) this.capBirth = 0
+    const capEntryTarget = Math.max(bridgeCapBirth, clamp01(this.curCapsule))
+    const capExitTarget = Math.max(
+      smoothstep(isNarrow ? 0.0 : 0.08, isNarrow ? 0.24 : 0.48, manifestoClean),
+      smoothstep(0.0, 0.24, this.curFinale),
+    )
 
-    if (this.capBirth > 0.024) {
+    const capWasHidden = !this.capsuleRig.root.visible
+    const birthLambda = capEntryTarget > this.capBirth ? 3.2 : 4.8
+    this.capBirth = THREE.MathUtils.damp(this.capBirth, capEntryTarget, birthLambda, dt)
+    if (this.capBirth < 0.02 && capEntryTarget < 0.005) this.capBirth = 0
+
+    const exitLambda = capExitTarget > this.capExit ? (isNarrow ? 9.5 : 5.6) : 4.2
+    this.capExit = THREE.MathUtils.damp(this.capExit, capExitTarget, exitLambda, dt)
+    if (this.capExit > 0.992 && capExitTarget > 0.99) this.capExit = 1
+    if (this.capExit < 0.008 && capExitTarget < 0.005) this.capExit = 0
+
+    if (this.capBirth > 0.024 && this.capExit < 0.985) {
       const p = clamp01(state.capsuleProgress)
       const b12 = smoothstep(0.22, 0.42, p)
       const b23 = smoothstep(0.6, 0.8, p)
+      const exitEase = smoothstep(0, 1, this.capExit)
+
       const capsuleSideX = isNarrow ? 0 : 1.22 - b12 * 2.44 + b23 * 2.44
-      const sideX = THREE.MathUtils.lerp(0, capsuleSideX, clamp01(this.curCapsule))
-      // Mobilde köprüde elipsin tam ortasında (0.72) doğar, kapsül bölümünde üst vitrine (1.05) yükselir;
-      // açık çekirdek (Beat 2) anında üst cam kubbe asla üst menü çubuğuna değmez!
+      const sideX =
+        THREE.MathUtils.lerp(0, capsuleSideX, clamp01(this.curCapsule)) +
+        (isNarrow ? 0 : exitEase * 0.42)
       const mobileCapVitrineY = THREE.MathUtils.lerp(mobileVitrineY, 0.9, this.capExplode)
       const baseCapY = isNarrow
         ? THREE.MathUtils.lerp(mobileBridgeY, mobileCapVitrineY, clamp01(this.curCapsule))
         : -0.02
       const targetExplode =
-        smoothstep(0.25, 0.44, p) * (1 - smoothstep(0.6, 0.78, p)) * clamp01(this.curCapsule)
+        smoothstep(0.25, 0.44, p) *
+        (1 - smoothstep(0.6, 0.78, p)) *
+        clamp01(this.curCapsule) *
+        (1 - exitEase)
 
       this.capSpinY += this.capVelY * dt
       this.capSpinX = THREE.MathUtils.clamp(this.capSpinX + this.capVelX * dt, -0.75, 0.75)
@@ -957,9 +976,10 @@ export class OpticalGlassStage {
       const baseCapScale =
         (isNarrow ? 0.5 : 0.88) * (1 - this.capExplode * (isNarrow ? 0.26 : 0.21))
       const birthEase = smoothstep(0, 1, this.capBirth)
-      const targetCapScale = baseCapScale * (0.68 + 0.32 * birthEase)
-      const exitLiftY = capExitEase * 2.15
-      const exitDepthZ = -capExitEase * 1.4
+      const targetCapScale = baseCapScale * (0.68 + 0.32 * birthEase) * (1 - exitEase * 0.24)
+      // Sakin derinlik çekilmesi: üst menüye asla çarpmadan geriye doğru optik erime!
+      const exitLiftY = exitEase * (isNarrow ? 0.28 : 0.5)
+      const exitDepthZ = -exitEase * 2.15
       if (capWasHidden) {
         this.capPos.set(sideX, baseCapY + exitLiftY, exitDepthZ)
         this.capScale = targetCapScale
@@ -982,14 +1002,15 @@ export class OpticalGlassStage {
         b12 * 0.56 +
         b23 * 0.5 +
         this.capSpinY +
-        this.ptrSmooth.x * 0.14
+        this.ptrSmooth.x * 0.14 +
+        exitEase * 0.62
       const tRotX =
         0.14 +
         Math.sin(activeTime * 0.28) * 0.028 +
         this.capSpinX -
         this.ptrSmooth.y * 0.1 -
-        capExitEase * 0.38
-      const tRotZ = -0.16 + b12 * 0.24 - b23 * 0.22
+        exitEase * 0.34
+      const tRotZ = -0.16 + b12 * 0.24 - b23 * 0.22 + exitEase * 0.14
 
       this.capRot.y = THREE.MathUtils.damp(this.capRot.y, tRotY, 3.2, dt)
       this.capRot.x = THREE.MathUtils.damp(this.capRot.x, tRotX, 3.2, dt)
@@ -1018,6 +1039,7 @@ export class OpticalGlassStage {
           tiltX: this.capRot.x,
           tiltZ: this.capRot.z,
           assemble: this.capBirth,
+          exitFade: exitEase,
         })
       }
     } else {
