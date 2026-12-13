@@ -204,12 +204,13 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
       varying vec3 vViewDir;
       void main() {
         float ndv = clamp(abs(dot(normalize(vNormalW), normalize(vViewDir))), 0.0, 1.0);
-        float fresnel = pow(1.0 - ndv, 2.8);
-        // Koyu sahnede parlak buz-mavi cam kenarı; açık kemik beyazında zarif koyu-safir cam kırılması
+        float fresnel = pow(1.0 - ndv, 2.25);
+        float coreFill = (1.0 - ndv) * 0.14;
+        // Koyu sahnede parlak buz-mavi cam kenarı; açık inci zemininde yüksek kontrastlı safir-kristal kırılım
         vec3 darkRim = mix(vec3(0.86, 0.94, 1.0), uAccent * 1.4, 0.38);
-        vec3 lightRim = mix(vec3(0.16, 0.24, 0.42), uAccent * 0.72, 0.35);
+        vec3 lightRim = mix(vec3(0.07, 0.14, 0.30), uAccent * 0.58, 0.38);
         vec3 col = mix(darkRim, lightRim, uLightBlend);
-        float alpha = fresnel * mix(0.68, 0.46, uLightBlend);
+        float alpha = clamp(fresnel * mix(0.72, 0.74, uLightBlend) + coreFill * uLightBlend, 0.0, 0.92);
         gl_FragColor = vec4(col, alpha);
       }
     `,
@@ -405,6 +406,10 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
 
   const tmpBeadTarget = new THREE.Vector3()
   const tmpBeadDelta = new THREE.Vector3()
+  const glassDarkTint = new THREE.Color('#e8f3ff')
+  const glassLightTint = new THREE.Color('#c2d6f0')
+  const titanDarkTint = new THREE.Color('#1c212e')
+  const titanLightTint = new THREE.Color('#252b3b')
 
   const update: BiotechCapsuleRig['update'] = ({
     dt,
@@ -426,12 +431,13 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
     bottomAssembly.position.y = -smoothE * 0.76
     coreAssembly.rotation.y = timeSec * (0.28 + smoothE * 0.65) * releaseSpeed
 
-    // Materyalleri koyu Keynote <-> açık kemik beyazı stüdyo ışığına uyarla
+    // Materyalleri koyu Keynote <-> açık inci stüdyo ışığına uyarla (sıfır per-frame allocation)
     glassRimMat.uniforms.uAccent.value.copy(accentColor)
     glassRimMat.uniforms.uLightBlend.value = lightBlend
-    glassOuterMat.opacity = THREE.MathUtils.lerp(0.32, 0.24, lightBlend)
-    glassOuterMat.envMapIntensity = THREE.MathUtils.lerp(2.7, 2.1, lightBlend)
-    titaniumMat.color.set('#1c212e').lerp(new THREE.Color('#252b3b'), lightBlend * 0.45)
+    glassOuterMat.color.copy(glassDarkTint).lerp(glassLightTint, lightBlend)
+    glassOuterMat.opacity = THREE.MathUtils.lerp(0.32, 0.30, lightBlend)
+    glassOuterMat.envMapIntensity = THREE.MathUtils.lerp(2.7, 2.35, lightBlend)
+    titaniumMat.color.copy(titanDarkTint).lerp(titanLightTint, lightBlend * 0.45)
     titaniumMat.envMapIntensity = THREE.MathUtils.lerp(2.1, 2.5, lightBlend)
 
     telemetryRingMat.color.copy(accentColor)
