@@ -40,7 +40,8 @@ body,
 /* DÜNYA RENK SİSTEMİ: App.tsx her karede bu değişkenleri kaydırma konumuna göre günceller.
    Arka plan ve yazı rengi birlikte değiştiği için geçiş sırasında her metin okunur kalır. */
 .world {
-  --bg-rgb: 245 245 247;
+  --signal: #135ee5;
+  --bg-rgb: 240 246 253;
   --fg-rgb: 29 29 31;
   --soft-rgb: 72 72 77;
   --muted-rgb: 110 110 115;
@@ -67,6 +68,46 @@ body {
   border-radius: 999px;
 }
 
+.intro-copy h1 { letter-spacing: -.065em; word-spacing: .065em; }
+.signal-word, .signal-label { color: var(--signal); }
+.signal-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  white-space: pre;
+  text-transform: uppercase;
+  letter-spacing: .105em;
+  font-size: .72rem;
+  font-weight: 600;
+}
+.signal-label::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  border-radius: 50%;
+  box-shadow: 0 0 0 5px color-mix(in srgb,currentColor 10%,transparent);
+}
+.intro-actions button {
+  min-height: 48px;
+  font-size: .875rem;
+  transition: transform .24s ease, background-color .24s ease;
+}
+.intro-actions button:first-child, header a[href='#hero'] > span:first-child {
+  background: var(--signal);
+  color: rgb(240 246 253);
+}
+.intro-actions button:hover { transform: translateY(-2px); }
+.intro-actions button:last-child:hover { background: rgb(var(--fg-rgb) / .06); }
+header > .glass-pill-nav { box-shadow: 0 6px 26px rgb(var(--fg-rgb) / .045); }
+@media (max-width: 890px) {
+  .intro-actions button { padding-inline: 12px; font-size: .79rem; min-height: 44px; }
+  .intro-actions { gap: 8px; }
+}
+@media (max-width: 767px) {
+  header .pill-cta-world { display: none; }
+  .intro-copy { background: linear-gradient(transparent, rgb(var(--bg-rgb) / .95) 22%); }
+}
 @layer components {
   /* Dünya rengine bağlı anlamsal sınıflar (sert renk kodu yok -> sert kesim yok) */
   .c-fg {
