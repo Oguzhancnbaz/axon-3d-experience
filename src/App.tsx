@@ -50,9 +50,10 @@ export function App() {
   const [motionEnabled, setMotionEnabled] = useState(true)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [copied, setCopied] = useState(false)
-  const [loopFlash, setLoopFlash] = useState(false)
 
   const worldRef = useRef<HTMLDivElement>(null)
+  const heroContentRef = useRef<HTMLDivElement>(null)
+  const finaleContentRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<OpticalStageHandle>(null)
   const hotspotOverlayRef = useRef<BrainHotspotOverlayHandle>(null)
   const scrollPctRef = useRef<HTMLSpanElement>(null)
@@ -270,20 +271,59 @@ export function App() {
     }
   }, [])
 
-  // EN ALTTA AŞAĞI KAYDIRINCA KUSURSUZ BAŞA DÖNME (SONSUZ DÖNGÜ — Lenis force+reset uyumlu)
+  const loopCooldownUntilRef = useRef(0)
+  const loopRestartTimerRef = useRef<number | null>(null)
+
+  // EN ALTTA AŞAĞI KAYDIRINCA SİYAH PERDESİZ, 3D BEYNİN AYNI ŞEKİLDE KALDIĞI KESİNTİSİZ BAŞA DÖNÜŞ!
   const triggerInfiniteLoop = useCallback(() => {
-    setLoopFlash(true)
     const lenis = motionRef.current?.lenis
+    const s = stageStateRef.current
+    // 3D beyin Finale'de zaten Hero ile birebir aynı konum/ölçek/renkte -> sadece ara sahne ağırlıklarını sıfırla!
+    s.atlasBlend = 0
+    s.morphBridgeProgress = 0
+    s.capsuleBlend = 0
+    s.capsuleProgress = 0
+    s.manifestoBlend = 0
+    s.finaleBlend = 0
+    stageRef.current?.snapLoopToHero()
+
+    if (finaleContentRef.current) {
+      finaleContentRef.current.style.opacity = ''
+      finaleContentRef.current.style.transform = ''
+    }
+    if (loopBarRef.current) {
+      loopBarRef.current.style.transform = 'scaleX(0)'
+    }
+
+    // Artık tekerlek/trackpad ivmesinin kullanıcıyı Hero'dan aşağı sürüklemesini 480ms em
+    loopCooldownUntilRef.current = performance.now() + 480
+    if (loopRestartTimerRef.current !== null) {
+      window.clearTimeout(loopRestartTimerRef.current)
+    }
+
     lenis?.stop()
-    window.setTimeout(() => {
+    window.scrollTo(0, 0)
+    lenis?.scrollTo(0, { immediate: true, force: true })
+    ScrollTrigger.update()
+    totalProgressRef.current = 0
+
+    // 3D beyin tek bir kare bile kesilmeden dönerken yalnızca Hero tipografisi alttan akıcı biçimde yerine oturur
+    heroContentRef.current?.animate(
+      [
+        { opacity: 0.15, transform: 'translate3d(0, 28px, 0)' },
+        { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+      ],
+      { duration: 480, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+    )
+
+    loopRestartTimerRef.current = window.setTimeout(() => {
       window.scrollTo(0, 0)
       lenis?.scrollTo(0, { immediate: true, force: true })
+      ScrollTrigger.update()
       totalProgressRef.current = 0
-      window.setTimeout(() => {
-        lenis?.start()
-        setLoopFlash(false)
-      }, 240)
-    }, 220)
+      lenis?.start()
+      loopRestartTimerRef.current = null
+    }, 480)
   }, [])
 
   useEffect(() => {
@@ -313,6 +353,11 @@ export function App() {
     }
 
     const onWheel = (e: WheelEvent) => {
+      // Döngü yeni tetiklendiyse artık kaydırma ivmesini em ki Hero tam 00%'da dursun!
+      if (performance.now() < loopCooldownUntilRef.current) {
+        e.preventDefault()
+        return
+      }
       if (e.deltaY > 6 && isAtBottom()) {
         addCharge(Math.max(0.34, Math.min(0.48, e.deltaY / 220)))
       } else if (e.deltaY < -4) {
@@ -333,21 +378,40 @@ export function App() {
       }
     }
 
+    let lastPaintedCharge = -1
     const off = onFrame(({ deltaTime }) => {
       const dt = Math.min(0.05, Math.max(0.001, deltaTime / 1000))
       if (charge > 0) {
         charge = Math.max(0, charge - dt * 0.55)
       }
-      if (loopBarRef.current) {
-        loopBarRef.current.style.transform = `scaleX(${charge.toFixed(3)})`
+      if (Math.abs(charge - lastPaintedCharge) > 0.001) {
+        lastPaintedCharge = charge
+        if (loopBarRef.current) {
+          loopBarRef.current.style.transform = `scaleX(${charge.toFixed(3)})`
+        }
+        // Siyah perde yerine: aşağı kaydırdıkça yalnızca Finale metni hafifçe yukarı akıp çözülür, 3D beyin kesintisiz kalır!
+        if (finaleContentRef.current && !looping) {
+          if (charge > 0.002) {
+            const liftPx = charge * 26
+            const alpha = 1 - charge * 0.72
+            finaleContentRef.current.style.transform = `translate3d(0, ${(-liftPx).toFixed(1)}px, 0)`
+            finaleContentRef.current.style.opacity = alpha.toFixed(3)
+          } else {
+            finaleContentRef.current.style.transform = ''
+            finaleContentRef.current.style.opacity = ''
+          }
+        }
       }
     }, ORDER.animation)
 
-    window.addEventListener('wheel', onWheel, { passive: true, capture: true })
+    window.addEventListener('wheel', onWheel, { passive: false, capture: true })
     window.addEventListener('touchstart', onTouchStart, { passive: true })
     window.addEventListener('touchmove', onTouchMove, { passive: true })
     return () => {
       off()
+      if (loopRestartTimerRef.current !== null) {
+        window.clearTimeout(loopRestartTimerRef.current)
+      }
       window.removeEventListener('wheel', onWheel, { capture: true })
       window.removeEventListener('touchstart', onTouchStart)
       window.removeEventListener('touchmove', onTouchMove)
@@ -509,14 +573,6 @@ export function App() {
       <FluidCursor motionEnabled={motionEnabled} />
       <IntroVeil ready={stageReady} />
 
-      {/* En altta kaydırma döngüsüyle başa dönerken ipeksi 240ms karbon perde */}
-      <div
-        aria-hidden="true"
-        className={`pointer-events-none fixed inset-0 z-50 bg-[#0E1012] transition-opacity duration-250 ${
-          loopFlash ? 'opacity-100' : 'opacity-0'
-        }`}
-      />
-
       {/* SESSİZ LÜKS OFF+BRAND MİNİMAL ÜST BAR (z-40 — ses/efekt kalabalığı yok) */}
       <header className="fixed top-4 right-4 left-4 z-40 mx-auto max-w-[1380px]">
         <div className="hud-bar flex h-13 items-center justify-between rounded-full border px-3 pl-4 md:px-4 md:pl-5">
@@ -616,7 +672,7 @@ export function App() {
           onPointerLeave={handleBrainUp}
           className="c-fg relative flex min-h-svh cursor-grab select-none flex-col justify-end pt-24 pb-12 active:cursor-grabbing lg:flex-row lg:items-center lg:px-12 lg:pt-28 lg:pb-20"
         >
-          <div className="mobile-scrim w-full px-6 pt-16 pb-4 lg:bg-none lg:p-0">
+          <div ref={heroContentRef} className="mobile-scrim w-full px-6 pt-16 pb-4 lg:bg-none lg:p-0">
             <div className="mx-auto grid w-full max-w-[1380px] items-center gap-8 lg:grid-cols-12">
               <div className="lg:col-span-6">
                 <Reveal delay={140}>
@@ -1197,89 +1253,99 @@ export function App() {
           onPointerMove={handleBrainMove}
           onPointerUp={handleBrainUp}
           onPointerLeave={handleBrainUp}
-          className="c-fg relative flex min-h-[92svh] flex-col justify-between px-6 pt-[32svh] pb-10 md:px-12 lg:pt-36"
+          className="c-fg relative flex min-h-svh flex-col justify-end pt-20 pb-6 lg:justify-between lg:px-12 lg:pt-24 lg:pb-6"
         >
-          <div className="mx-auto grid w-full max-w-[1380px] items-end gap-12 lg:grid-cols-12">
-            <div className="lg:col-span-7">
-              <Reveal>
-                <p className="font-mono-code text-[11px] tracking-[0.2em] text-[#D2FF00] uppercase">
-                  {SITE_CONFIG.finale.indexTag}
-                </p>
-              </Reveal>
-              <RevealLines
-                as="h2"
-                delay={100}
-                className="font-display mt-5 text-[clamp(3.1rem,6.8vw,6.2rem)] leading-[0.88] font-semibold"
-                lines={[
-                  SITE_CONFIG.finale.lines[0],
-                  SITE_CONFIG.finale.lines[1],
-                  <span key="f3" className="text-white/40">
-                    {SITE_CONFIG.finale.lines[2]}
-                  </span>,
-                ]}
-              />
-              <Reveal delay={240}>
-                <p className="c-soft mt-6 max-w-md text-[15px] leading-relaxed">
-                  {SITE_CONFIG.finale.lead}
-                </p>
-              </Reveal>
-              <Reveal delay={320}>
-                <div className="mt-8 flex flex-wrap items-center gap-3.5">
+          <div className="mobile-scrim w-full px-6 pt-12 pb-2 lg:flex lg:flex-1 lg:items-center lg:bg-none lg:p-0">
+            <div
+              ref={finaleContentRef}
+              className="mx-auto grid w-full max-w-[1380px] items-center gap-8 will-change-transform lg:grid-cols-12"
+            >
+              <div className="lg:col-span-6">
+                <Reveal>
+                  <p className="font-mono-code text-[10px] tracking-[0.2em] text-[#D2FF00] uppercase sm:text-[11px]">
+                    {SITE_CONFIG.finale.indexTag}
+                  </p>
+                </Reveal>
+                <RevealLines
+                  as="h2"
+                  delay={100}
+                  className="font-display mt-3 text-[clamp(2.35rem,9vw,4.9rem)] leading-[0.88] font-semibold lg:mt-4 lg:text-[clamp(2.8rem,4.9vw,5.1rem)]"
+                  lines={[
+                    SITE_CONFIG.finale.lines[0],
+                    SITE_CONFIG.finale.lines[1],
+                    <span key="f3" className="text-white/40">
+                      {SITE_CONFIG.finale.lines[2]}
+                    </span>,
+                  ]}
+                />
+                <Reveal delay={240}>
+                  <p className="c-soft mt-4 max-w-md text-[14px] leading-relaxed sm:text-[15px]">
+                    {SITE_CONFIG.finale.lead}
+                  </p>
+                </Reveal>
+                <Reveal delay={320}>
+                  <div className="mt-6 flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => handleJump('#hero')}
+                      className="btn-volt cursor-pointer px-5 py-3"
+                    >
+                      {SITE_CONFIG.finale.primaryCta}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCopyUrl}
+                      className="btn-ghost-world cursor-pointer px-5 py-3"
+                    >
+                      {copied ? SITE_CONFIG.finale.copiedLabel : SITE_CONFIG.finale.copyCta}
+                    </button>
+                  </div>
+                </Reveal>
+
+                {/* Hero ile 1:1 aynı kadrajı korumak için kompakt yatay QR rozeti sol sütunda; sağ taraf tamamen 3D beyne açık! */}
+                <div className="mt-6 flex flex-wrap items-center gap-5">
+                  <QrBadge compact value={qrValue} caption={SITE_CONFIG.brand.qrCaption} />
                   <button
                     type="button"
-                    onClick={() => handleJump('#hero')}
-                    className="btn-volt cursor-pointer px-6 py-3.5"
+                    onClick={() => setMotionEnabled((v) => !v)}
+                    className="font-mono-code c-muted cursor-pointer text-[11px] tracking-[0.14em] uppercase transition-colors hover:text-white"
                   >
-                    {SITE_CONFIG.finale.primaryCta}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleCopyUrl}
-                    className="btn-ghost-world cursor-pointer px-5 py-3.5"
-                  >
-                    {copied ? SITE_CONFIG.finale.copiedLabel : SITE_CONFIG.finale.copyCta}
+                    HAREKET: {motionEnabled ? 'AÇIK' : 'SAKİN'}
                   </button>
                 </div>
-              </Reveal>
-            </div>
+              </div>
 
-            <div className="flex flex-col items-start gap-4 lg:col-span-5 lg:items-end">
-              <QrBadge value={qrValue} caption={SITE_CONFIG.brand.qrCaption} />
-              <button
-                type="button"
-                onClick={() => setMotionEnabled((v) => !v)}
-                className="font-mono-code c-muted cursor-pointer text-[11px] tracking-[0.14em] uppercase transition-colors hover:text-white"
-              >
-                HAREKET: {motionEnabled ? 'AÇIK' : 'SAKİN'}
-              </button>
+              <div className="hidden lg:col-span-6 lg:block" aria-hidden="true" />
             </div>
           </div>
 
-          <div className="b-line font-mono-code c-muted mx-auto mt-16 flex w-full max-w-[1380px] flex-wrap items-center justify-between gap-4 border-t pt-6 text-[11px] tracking-[0.16em] uppercase">
-            <span>{SITE_CONFIG.finale.footerLeft}</span>
-            <span>{SITE_CONFIG.finale.footerRight}</span>
-          </div>
+          <div className="w-full px-6 lg:px-0">
+            <div className="b-line font-mono-code c-muted mx-auto mt-6 flex w-full max-w-[1380px] flex-wrap items-center justify-between gap-2 border-t pt-4 text-[10px] tracking-[0.16em] uppercase sm:text-[11px]">
+              <span>{SITE_CONFIG.finale.footerLeft}</span>
+              <span>{SITE_CONFIG.finale.footerRight}</span>
+            </div>
 
-          {/* En altta aşağı kaydırmaya devam edince dolan sonsuz döngü (Infinite Loop) şeridi */}
-          <button
-            type="button"
-            onClick={triggerInfiniteLoop}
-            className="group mx-auto mt-8 flex w-full max-w-[1380px] cursor-pointer flex-col gap-2.5 rounded-2xl border border-white/10 bg-white/[0.025] px-5 py-4 text-left transition-colors hover:border-[#D2FF00]/45 hover:bg-white/[0.04]"
-          >
-            <div className="font-mono-code flex items-center justify-between text-[10px] tracking-[0.18em] text-white/60 uppercase">
-              <span>SONSUZ DÖNGÜ · BAŞA DÖNMEK İÇİN AŞAĞI KAYDIRMAYA DEVAM ET</span>
-              <span className="text-[#D2FF00] transition-transform group-hover:translate-x-0.5">
-                001 KORTEKS ↻
-              </span>
-            </div>
-            <div className="h-[2px] w-full overflow-hidden rounded-full bg-white/10">
-              <div
-                ref={loopBarRef}
-                className="h-full w-full origin-left bg-[#D2FF00]"
-                style={{ transform: 'scaleX(0)' }}
-              />
-            </div>
-          </button>
+            {/* En altta aşağı kaydırmaya devam edince dolan sonsuz döngü (Infinite Loop) şeridi */}
+            <button
+              type="button"
+              onClick={triggerInfiniteLoop}
+              className="group mx-auto mt-4 flex w-full max-w-[1380px] cursor-pointer flex-col gap-2 rounded-2xl border border-white/10 bg-white/[0.025] px-4 py-3 text-left transition-colors hover:border-[#D2FF00]/45 hover:bg-white/[0.04] sm:px-5"
+            >
+              <div className="font-mono-code flex items-center justify-between gap-3 text-[10px] tracking-[0.15em] text-white/60 uppercase">
+                <span className="min-w-0">SONSUZ DÖNGÜ · BAŞA DÖNMEK İÇİN KAYDIRMAYA DEVAM ET</span>
+                <span className="shrink-0 whitespace-nowrap text-[#D2FF00] transition-transform group-hover:translate-x-0.5">
+                  001 KORTEKS ↻
+                </span>
+              </div>
+              <div className="h-[2px] w-full overflow-hidden rounded-full bg-white/10">
+                <div
+                  ref={loopBarRef}
+                  className="h-full w-full origin-left bg-[#D2FF00]"
+                  style={{ transform: 'scaleX(0)' }}
+                />
+              </div>
+            </button>
+          </div>
         </footer>
       </main>
     </div>

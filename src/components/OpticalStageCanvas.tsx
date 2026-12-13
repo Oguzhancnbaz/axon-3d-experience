@@ -6,6 +6,7 @@ import type { CortexStageState, ProjectedHotspot } from '../scene/OpticalGlassSt
 export interface OpticalStageHandle {
   orbitBrain: (deltaX: number, deltaY: number) => void
   flingCapsule: (deltaX: number, deltaY: number) => void
+  snapLoopToHero: () => void
 }
 
 interface OpticalStageCanvasProps {
@@ -35,6 +36,9 @@ export const OpticalStageCanvas = forwardRef<OpticalStageHandle, OpticalStageCan
       },
       flingCapsule(deltaX, deltaY) {
         stageRef.current?.flingCapsule(deltaX, deltaY)
+      },
+      snapLoopToHero() {
+        stageRef.current?.snapLoopToHero()
       },
     }))
 

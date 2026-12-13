@@ -27,6 +27,14 @@ export interface ProjectedHotspot {
   opacity: number
 }
 
+const TWO_PI = Math.PI * 2
+function nearestAngle(from: number, to: number): number {
+  let diff = (to - from) % TWO_PI
+  if (diff > Math.PI) diff -= TWO_PI
+  if (diff < -Math.PI) diff += TWO_PI
+  return from + diff
+}
+
 export interface CortexStageState {
   atlasBlend: number
   activeRegion: number
@@ -102,7 +110,8 @@ export class OpticalGlassStage {
   private userPitchOffset = 0
   private userYawVel = 0
   private userPitchVel = 0
-  private curYaw = 0.28
+  private idleYaw = 0.45
+  private curYaw = 0.45
   private curPitch = 0.08
   private curCamZ = 6.2
   private brainPos = new THREE.Vector3(1.05, 0, 0)
@@ -112,6 +121,7 @@ export class OpticalGlassStage {
   private capRot = new THREE.Euler(0.14, -0.35, -0.18)
   private capScale = 0.001
   private capExplode = 0
+  private capAutoSpinY = 0
   private capSpinY = 0
   private capSpinX = 0
   private capVelY = 0
@@ -253,13 +263,27 @@ export class OpticalGlassStage {
   }
 
   orbitBrain(deltaX: number, deltaY: number) {
-    this.userYawVel = THREE.MathUtils.clamp(this.userYawVel + deltaX * 0.03, -4.8, 4.8)
-    this.userPitchVel = THREE.MathUtils.clamp(this.userPitchVel + deltaY * 0.022, -3.0, 3.0)
+    this.userYawVel = THREE.MathUtils.clamp(this.userYawVel + deltaX * 0.011, -1.6, 1.6)
+    this.userPitchVel = THREE.MathUtils.clamp(this.userPitchVel + deltaY * 0.009, -1.1, 1.1)
   }
 
   flingCapsule(deltaX: number, deltaY: number) {
-    this.capVelY = THREE.MathUtils.clamp(this.capVelY + deltaX * 0.044, -8, 8)
-    this.capVelX = THREE.MathUtils.clamp(this.capVelX + deltaY * 0.032, -5.5, 5.5)
+    this.capVelY = THREE.MathUtils.clamp(this.capVelY + deltaX * 0.014, -2.0, 2.0)
+    this.capVelX = THREE.MathUtils.clamp(this.capVelX + deltaY * 0.01, -1.5, 1.5)
+  }
+
+  /**
+   * Sonsuz döngüde Finale -> Hero geçişinde siyah perde kullanmadan,
+   * 3D beynin pozisyon/açı/ölçeğini HİÇ BOZMADAN ara sahne ağırlıklarını sıfırlar!
+   */
+  snapLoopToHero() {
+    this.curAtlas = 0
+    this.curMorphBridge = 0
+    this.curCapsule = 0
+    this.curManifesto = 0
+    this.curFinale = 0
+    this.capScale = 0.001
+    this.capsuleRig.root.visible = false
   }
 
   private resize() {
@@ -408,9 +432,10 @@ export class OpticalGlassStage {
     targetBY = THREE.MathUtils.lerp(targetBY, isNarrow ? 1.02 : 0.0, capFollowWeight)
     targetScale = THREE.MathUtils.lerp(targetScale, isNarrow ? 0.68 : 0.96, capFollowWeight)
 
-    targetBX = THREE.MathUtils.lerp(targetBX, isNarrow ? 0 : 0.65, this.curFinale)
-    targetBY = THREE.MathUtils.lerp(targetBY, isNarrow ? 0.95 : 0.05, this.curFinale)
-    targetScale = THREE.MathUtils.lerp(targetScale, isNarrow ? 0.58 : 0.88, this.curFinale)
+    // Finale'de 3D beyin Hero ile BİREBİR aynı 3D konum, ölçek ve #D2FF00 formuna oturur -> sıfır sıçramalı sonsuz döngü!
+    targetBX = THREE.MathUtils.lerp(targetBX, isNarrow ? 0 : 1.05, this.curFinale)
+    targetBY = THREE.MathUtils.lerp(targetBY, isNarrow ? 0.92 : 0.04, this.curFinale)
+    targetScale = THREE.MathUtils.lerp(targetScale, isNarrow ? 0.62 : 1.02, this.curFinale)
 
     const finalBrainScale = Math.max(
       0.001,
@@ -421,18 +446,23 @@ export class OpticalGlassStage {
     this.brainPos.z = THREE.MathUtils.damp(this.brainPos.z, (1 - introEase) * -1.8, 5.5, dt)
     this.brainScale = THREE.MathUtils.damp(this.brainScale, finalBrainScale, 6, dt)
 
-    const autoYaw = activeTime * 0.14
+    // En kısa açısal yol ile sakin, ağırlıklı dönüş (uzun süre sonra Atlas'a geçince asla hızlı savrulma yapmaz!)
+    this.idleYaw += dt * 0.045 * motionScale * (1 - atlasLock)
+    const lockedYaw = nearestAngle(this.idleYaw, region.cameraYaw)
+    if (atlasLock > 0.65) {
+      this.idleYaw = THREE.MathUtils.damp(this.idleYaw, lockedYaw, 2.2, dt)
+    }
     const targetYaw =
-      THREE.MathUtils.lerp(0.45 + autoYaw, region.cameraYaw, atlasLock) +
+      THREE.MathUtils.lerp(this.idleYaw, lockedYaw, atlasLock) +
       this.userYawOffset +
-      this.ptrSmooth.x * 0.2
+      this.ptrSmooth.x * 0.14
     const targetPitch =
-      THREE.MathUtils.lerp(0.12 + Math.sin(activeTime * 0.3) * 0.05, region.cameraPitch, atlasLock) +
+      THREE.MathUtils.lerp(0.11 + Math.sin(activeTime * 0.15) * 0.03, region.cameraPitch, atlasLock) +
       this.userPitchOffset -
-      this.ptrSmooth.y * 0.14
+      this.ptrSmooth.y * 0.1
 
-    this.curYaw = THREE.MathUtils.damp(this.curYaw, targetYaw, 4.8, dt)
-    this.curPitch = THREE.MathUtils.damp(this.curPitch, targetPitch, 4.8, dt)
+    this.curYaw = THREE.MathUtils.damp(this.curYaw, targetYaw, 3.0, dt)
+    this.curPitch = THREE.MathUtils.damp(this.curPitch, targetPitch, 3.0, dt)
 
     this.cortexRig.root.visible = this.brainScale > 0.03
     if (this.cortexRig.root.visible) {
@@ -494,19 +524,25 @@ export class OpticalGlassStage {
       this.capScale = THREE.MathUtils.damp(this.capScale, targetCapScale, 6, dt)
       this.capExplode = THREE.MathUtils.damp(this.capExplode, targetExplode, 5.5, dt)
 
+      this.capAutoSpinY += dt * 0.055 * motionScale
       const tRotY =
-        -0.35 + activeTime * 0.2 + b12 * 1.2 + b23 * 1.1 + this.capSpinY + this.ptrSmooth.x * 0.2
+        -0.35 +
+        this.capAutoSpinY +
+        b12 * 0.56 +
+        b23 * 0.5 +
+        this.capSpinY +
+        this.ptrSmooth.x * 0.14
       const tRotX =
         0.14 +
-        Math.sin(activeTime * 0.6) * 0.04 +
+        Math.sin(activeTime * 0.28) * 0.028 +
         this.capSpinX -
-        this.ptrSmooth.y * 0.14 -
-        capExitEase * 0.45
-      const tRotZ = -0.18 + b12 * 0.36 - b23 * 0.32
+        this.ptrSmooth.y * 0.1 -
+        capExitEase * 0.38
+      const tRotZ = -0.16 + b12 * 0.24 - b23 * 0.22
 
-      this.capRot.y = THREE.MathUtils.damp(this.capRot.y, tRotY, 6, dt)
-      this.capRot.x = THREE.MathUtils.damp(this.capRot.x, tRotX, 6, dt)
-      this.capRot.z = THREE.MathUtils.damp(this.capRot.z, tRotZ, 6, dt)
+      this.capRot.y = THREE.MathUtils.damp(this.capRot.y, tRotY, 3.2, dt)
+      this.capRot.x = THREE.MathUtils.damp(this.capRot.x, tRotX, 3.2, dt)
+      this.capRot.z = THREE.MathUtils.damp(this.capRot.z, tRotZ, 3.2, dt)
 
       this.capsuleRig.root.visible = this.capScale > 0.025
       if (this.capsuleRig.root.visible) {

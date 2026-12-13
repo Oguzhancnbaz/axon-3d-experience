@@ -216,7 +216,7 @@ export function createNeuralCortexRig(): NeuralCortexRig {
       // Gauss dağılımlı dar kol kalınlığı -> sarmal kollar jilet gibi okunur!
       const spread = (rand() - 0.5 + (rand() - 0.5)) * (0.14 + s * 0.22)
       const spiralAng = arm * Math.PI + s * 4.4 + spread
-      const keplerSpeed = 0.78 / Math.pow(r, 0.72) // İçteki parçacıklar daha hızlı döner!
+      const keplerSpeed = 0.2 / Math.pow(r, 0.72) // Sakin, hipnotik diferansiyel Kepler akışı
       const vertOffset = (rand() - 0.5) * (0.055 + s * 0.06)
       orbitSpec[i3] = r
       orbitSpec[i3 + 1] = spiralAng
@@ -228,7 +228,7 @@ export function createNeuralCortexRig(): NeuralCortexRig {
       // %28: Çapraz eğimli ikincil hassas elips jiroskop halkası (3D küresel derinlik!)
       const r = 1.56 + (rand() - 0.5) * 0.12
       const ang = rand() * Math.PI * 2
-      const keplerSpeed = -0.46 // Karşı yönde süzülen denge halkası
+      const keplerSpeed = -0.12 // Karşı yönde sakin süzülen denge halkası
       orbitSpec[i3] = r
       orbitSpec[i3 + 1] = ang
       orbitSpec[i3 + 2] = keplerSpeed
@@ -242,7 +242,7 @@ export function createNeuralCortexRig(): NeuralCortexRig {
       const ang = tH * Math.PI * 4.0 + (i % 2) * Math.PI
       orbitSpec[i3] = r
       orbitSpec[i3 + 1] = ang
-      orbitSpec[i3 + 2] = 0.62
+      orbitSpec[i3 + 2] = 0.16
       orbitExtra[i3] = (tH - 0.5) * 2.25
       orbitExtra[i3 + 1] = 0.65
       orbitExtra[i3 + 2] = 2 // Dikey kapsül helezonu
@@ -339,26 +339,26 @@ export function createNeuralCortexRig(): NeuralCortexRig {
           orbPos = vec3(cos(orbAng) * orbR * 0.78, orbY, sin(orbAng) * orbR * 0.78);
         }
 
-        // Beyinden elipse geçerken sinematik 3D girdap ara bükülmesi
-        float vortexTwist = m * (1.0 - m) * 3.8;
+        // Beyinden elipse geçerken sakin sinematik 3D girdap ara bükülmesi
+        float vortexTwist = m * (1.0 - m) * 1.85;
         float vc = cos(vortexTwist), vs = sin(vortexTwist);
         vec3 bPos = position;
         bPos.xz = mat2(vc, -vs, vs, vc) * bPos.xz;
 
         vec3 pos = mix(bPos, orbPos, m);
 
-        float breath = sin(uTime * 0.75 * uMotion + phase) * 0.011;
+        float breath = sin(uTime * 0.45 * uMotion + phase) * 0.011;
         vec3 nDir = normalize(pos + vec3(0.0001));
         pos += nDir * breath;
 
         float isTarget = 1.0 - step(0.4, abs(aRegion - uActiveRegion));
         float focusWeight = mix(1.0, mix(0.24, 1.0, isTarget), uFocusMix * (1.0 - m));
 
-        float waveCoord = dot(pos, vec3(0.55, 0.35, 0.75)) * 2.4 - uTime * (1.35 * uStimulus) * uMotion;
+        float waveCoord = dot(pos, vec3(0.55, 0.35, 0.75)) * 2.4 - uTime * (0.85 * uStimulus) * uMotion;
         float wave = pow(max(0.0, sin(waveCoord + phase * 0.35)), 8.0);
 
-        // Elips yörünge boyunca akan parlak Kepler ışık dalgası
-        float orbitWave = pow(max(0.0, sin(orbAng * 2.0 - uTime * 2.2 * uMotion)), 6.0);
+        // Elips yörünge boyunca sakin akan Kepler ışık dalgası
+        float orbitWave = pow(max(0.0, sin(orbAng * 2.0 - uTime * 0.65 * uMotion)), 6.0);
 
         vec4 worldPos = modelMatrix * vec4(pos, 1.0);
         vec3 toPtr = worldPos.xyz - uPointer;
@@ -580,9 +580,9 @@ export function createNeuralCortexRig(): NeuralCortexRig {
   const orbitTracksPos: number[] = []
   const orbitTracksMeta: number[] = [] // [uAlong01, ringIndex, speedSign]
   const TRACK_SPECS = [
-    { rx: 1.54 * 1.28, rz: 1.54 * 0.74, tiltX: 0.52, tiltZ: -0.26, speed: 0.24 },
-    { rx: 2.28 * 1.28, rz: 2.28 * 0.74, tiltX: 0.52, tiltZ: -0.26, speed: 0.15 },
-    { rx: 1.58 * 1.18, rz: 1.58 * 0.82, tiltX: -0.58, tiltZ: 0.34, speed: -0.2 },
+    { rx: 1.54 * 1.28, rz: 1.54 * 0.74, tiltX: 0.52, tiltZ: -0.26, speed: 0.075 },
+    { rx: 2.28 * 1.28, rz: 2.28 * 0.74, tiltX: 0.52, tiltZ: -0.26, speed: 0.048 },
+    { rx: 1.58 * 1.18, rz: 1.58 * 0.82, tiltX: -0.58, tiltZ: 0.34, speed: -0.062 },
   ]
   const TRACK_SEGS = 128
   const v0 = new THREE.Vector3()
@@ -779,10 +779,10 @@ export function createNeuralCortexRig(): NeuralCortexRig {
     const beaconVis = p.focusMix * (1 - Math.min(1, p.morphToHalo * 2.5))
     beaconGroup.visible = beaconVis > 0.03
     if (beaconGroup.visible) {
-      const pulse = 1 + Math.sin(p.timeSec * 2.4 * p.stimulusRate) * 0.08
+      const pulse = 1 + Math.sin(p.timeSec * 1.5 * p.stimulusRate) * 0.06
       beaconRing.scale.setScalar(pulse)
-      beaconRing.rotation.z = p.timeSec * 0.6
-      beaconRing.rotation.x = Math.sin(p.timeSec * 0.45) * 0.35
+      beaconRing.rotation.z = p.timeSec * 0.22
+      beaconRing.rotation.x = Math.sin(p.timeSec * 0.2) * 0.28
       beaconMat.color.copy(p.accentColor)
       beaconMat.opacity = beaconVis * 0.72
       beaconCoreMat.opacity = beaconVis * 0.9
