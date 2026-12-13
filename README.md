@@ -1,4 +1,4 @@
-axon-3d-experience.vercel.app
+https://axon-3d-experience.vercel.app
 https://axon-dist-amplify.amplify.app
 
 # AXON-01 — 20K 3D Anatomik Beyin & Sessiz Lüks Nöro-Mimari
