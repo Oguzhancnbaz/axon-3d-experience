@@ -50,11 +50,13 @@ export function App() {
   const [motionEnabled, setMotionEnabled] = useState(true)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [loopFlash, setLoopFlash] = useState(false)
 
   const worldRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<OpticalStageHandle>(null)
   const hotspotOverlayRef = useRef<BrainHotspotOverlayHandle>(null)
   const scrollPctRef = useRef<HTMLSpanElement>(null)
+  const loopBarRef = useRef<HTMLDivElement>(null)
   const motionRef = useRef<Motion | null>(null)
   const totalProgressRef = useRef(0)
 
@@ -62,6 +64,7 @@ export function App() {
   const capsuleDragRef = useRef({ active: false, lastX: 0, lastY: 0 })
 
   const atlasSecRef = useRef<HTMLElement>(null)
+  const morphBridgeRef = useRef<HTMLElement>(null)
   const capsuleSecRef = useRef<HTMLElement>(null)
   const manifestoSecRef = useRef<HTMLElement>(null)
   const finaleSecRef = useRef<HTMLElement>(null)
@@ -70,6 +73,7 @@ export function App() {
     atlasBlend: 0,
     activeRegion: 0,
     stimulusRate: 1.0,
+    morphBridgeProgress: 0,
     capsuleBlend: 0,
     capsuleProgress: 0,
     capsuleProfile: 'gamma',
@@ -139,10 +143,11 @@ export function App() {
 
       const targetLight =
         Math.min(1, Math.max(0, s.manifestoBlend)) *
-        Math.min(1, Math.max(0, 1 - s.finaleBlend * 1.85))
+        Math.min(1, Math.max(0, 1 - s.finaleBlend * 1.75))
       smLight += (targetLight - smLight) * k
 
-      const t = sstep(0.08, 0.68, smLight)
+      // Beyaz sayfaya geçiş eğrisi WebGL topografik sahnesiyle birebir aynı aralıkta (0.18 -> 0.82) akar!
+      const t = sstep(0.18, 0.82, smLight)
       const bg = mixRgb(CARBON, PAPER, t)
       const tf = sstep(0.32, 0.68, t)
       const fg = mixRgb(FG_DARK.fg, FG_LIGHT.fg, tf)
@@ -186,12 +191,26 @@ export function App() {
       )
     }
 
+    if (morphBridgeRef.current) {
+      triggers.push(
+        ScrollTrigger.create({
+          trigger: morphBridgeRef.current,
+          start: 'top 75%',
+          end: 'bottom 35%',
+          scrub: true,
+          onUpdate: (self) => {
+            stageStateRef.current.morphBridgeProgress = self.progress
+          },
+        }),
+      )
+    }
+
     if (capsuleSecRef.current) {
       triggers.push(
         ScrollTrigger.create({
           trigger: capsuleSecRef.current,
-          start: 'top 86%',
-          end: 'top 18%',
+          start: 'top 92%',
+          end: 'top 25%',
           scrub: true,
           onUpdate: (self) => {
             stageStateRef.current.capsuleBlend = self.progress
@@ -250,6 +269,90 @@ export function App() {
       window.removeEventListener('keydown', onKey)
     }
   }, [])
+
+  // EN ALTTA AŞAĞI KAYDIRINCA KUSURSUZ BAŞA DÖNME (SONSUZ DÖNGÜ — Lenis force+reset uyumlu)
+  const triggerInfiniteLoop = useCallback(() => {
+    setLoopFlash(true)
+    const lenis = motionRef.current?.lenis
+    lenis?.stop()
+    window.setTimeout(() => {
+      window.scrollTo(0, 0)
+      lenis?.scrollTo(0, { immediate: true, force: true })
+      totalProgressRef.current = 0
+      window.setTimeout(() => {
+        lenis?.start()
+        setLoopFlash(false)
+      }, 240)
+    }, 220)
+  }, [])
+
+  useEffect(() => {
+    let charge = 0
+    let looping = false
+    let touchStartY = 0
+
+    const isAtBottom = () => {
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight
+      return (
+        maxScroll > 200 &&
+        (window.scrollY >= maxScroll - 36 || totalProgressRef.current >= 0.985)
+      )
+    }
+
+    const addCharge = (amount: number) => {
+      if (looping || !isAtBottom()) return
+      charge = Math.min(1, charge + amount)
+      if (charge >= 1) {
+        looping = true
+        charge = 0
+        triggerInfiniteLoop()
+        window.setTimeout(() => {
+          looping = false
+        }, 900)
+      }
+    }
+
+    const onWheel = (e: WheelEvent) => {
+      if (e.deltaY > 6 && isAtBottom()) {
+        addCharge(Math.max(0.34, Math.min(0.48, e.deltaY / 220)))
+      } else if (e.deltaY < -4) {
+        charge = Math.max(0, charge - 0.4)
+      }
+    }
+
+    const onTouchStart = (e: TouchEvent) => {
+      touchStartY = e.touches[0]?.clientY ?? 0
+    }
+
+    const onTouchMove = (e: TouchEvent) => {
+      const y = e.touches[0]?.clientY ?? touchStartY
+      const dy = touchStartY - y
+      if (dy > 24 && isAtBottom()) {
+        addCharge(0.35)
+        touchStartY = y
+      }
+    }
+
+    const off = onFrame(({ deltaTime }) => {
+      const dt = Math.min(0.05, Math.max(0.001, deltaTime / 1000))
+      if (charge > 0) {
+        charge = Math.max(0, charge - dt * 0.55)
+      }
+      if (loopBarRef.current) {
+        loopBarRef.current.style.transform = `scaleX(${charge.toFixed(3)})`
+      }
+    }, ORDER.animation)
+
+    window.addEventListener('wheel', onWheel, { passive: true, capture: true })
+    window.addEventListener('touchstart', onTouchStart, { passive: true })
+    window.addEventListener('touchmove', onTouchMove, { passive: true })
+    return () => {
+      off()
+      window.removeEventListener('wheel', onWheel, { capture: true })
+      window.removeEventListener('touchstart', onTouchStart)
+      window.removeEventListener('touchmove', onTouchMove)
+    }
+  }, [triggerInfiniteLoop])
 
   const handleJump = useCallback((href: string) => {
     setMobileOpen(false)
@@ -405,6 +508,14 @@ export function App() {
       <TimelineRuler progressRef={totalProgressRef} darkSurface={darkChrome} />
       <FluidCursor motionEnabled={motionEnabled} />
       <IntroVeil ready={stageReady} />
+
+      {/* En altta kaydırma döngüsüyle başa dönerken ipeksi 240ms karbon perde */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none fixed inset-0 z-50 bg-[#0E1012] transition-opacity duration-250 ${
+          loopFlash ? 'opacity-100' : 'opacity-0'
+        }`}
+      />
 
       {/* SESSİZ LÜKS OFF+BRAND MİNİMAL ÜST BAR (z-40 — ses/efekt kalabalığı yok) */}
       <header className="fixed top-4 right-4 left-4 z-40 mx-auto max-w-[1380px]">
@@ -605,18 +716,14 @@ export function App() {
                       type="button"
                       onClick={() => handleSelectRegion(idx)}
                       className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-all ${
-                        active
-                          ? 'bg-[#D2FF00] text-[#0E1012]'
-                          : 'text-white/65 hover:bg-white/8 hover:text-white'
+                        active ? 'text-[#0E1012]' : 'text-white/65 hover:bg-white/8 hover:text-white'
                       }`}
+                      style={active ? { backgroundColor: r.accentHex } : undefined}
                     >
                       <span
-                        className={`font-mono-code text-[10px] ${
-                          active ? 'text-[#0E1012]/70' : 'text-white/40'
-                        }`}
-                      >
-                        {r.code}
-                      </span>
+                        className="h-1.5 w-1.5 rounded-full"
+                        style={{ backgroundColor: active ? '#0E1012' : r.accentHex }}
+                      />
                       <span>{r.shortLabel}</span>
                     </button>
                   )
@@ -628,10 +735,22 @@ export function App() {
             <div className="mx-auto grid w-full max-w-[1380px] items-center gap-6 lg:grid-cols-12">
               <div className="hidden lg:col-span-7 lg:block" aria-hidden="true" />
 
-              <aside className="hud-panel rounded-2xl p-4 sm:p-5 md:p-6 lg:col-span-5">
+              <aside
+                className="hud-panel rounded-2xl p-4 sm:p-5 md:p-6 lg:col-span-5"
+                style={{ borderColor: `${currentRegion.accentHex}30` }}
+              >
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                  <span className="font-mono-code inline-flex items-center gap-2 text-[10px] tracking-[0.15em] whitespace-nowrap text-[#D2FF00] uppercase sm:text-[11px]">
-                    <span className="h-2 w-2 shrink-0 rounded-full bg-[#D2FF00]" />
+                  <span
+                    className="font-mono-code inline-flex items-center gap-2 text-[10px] tracking-[0.15em] whitespace-nowrap uppercase sm:text-[11px]"
+                    style={{ color: currentRegion.accentHex }}
+                  >
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{
+                        backgroundColor: currentRegion.accentHex,
+                        boxShadow: `0 0 10px ${currentRegion.accentHex}80`,
+                      }}
+                    />
                     {currentRegion.code} / 05 · {currentRegion.bandLabel}
                   </span>
                   <span className="font-mono-code text-[10px] tracking-[0.12em] whitespace-nowrap text-white/45 uppercase">
@@ -656,13 +775,17 @@ export function App() {
                         %{liveCoherence.toFixed(1)}
                       </span>
                     </span>
-                    <span className="font-mono-code text-[11px] font-medium text-[#D2FF00] tabular-nums">
+                    <span
+                      className="font-mono-code text-[11px] font-medium tabular-nums"
+                      style={{ color: currentRegion.accentHex }}
+                    >
                       {Math.round(currentRegion.frequencyHz * stimulusRate)} Hz
                     </span>
                   </div>
                   <NeuralOscilloscope
                     frequencyHz={currentRegion.frequencyHz}
                     stimulusRate={stimulusRate}
+                    accentHex={currentRegion.accentHex}
                     motionEnabled={motionEnabled}
                   />
                 </div>
@@ -715,7 +838,8 @@ export function App() {
                   <button
                     type="button"
                     onClick={() => handleSelectRegion(activeRegion + 1)}
-                    className="btn-volt cursor-pointer px-4 py-2 text-[11px]"
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-[11px] font-bold tracking-[0.08em] text-[#0E1012] uppercase transition-transform hover:-translate-y-0.5"
+                    style={{ backgroundColor: currentRegion.accentHex }}
                   >
                     <span>Sonraki Lob</span>
                     <span aria-hidden="true">→</span>
@@ -750,19 +874,17 @@ export function App() {
                         role="tab"
                         aria-selected={active}
                         onClick={() => handleSelectRegion(idx)}
-                        className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition-all ${
+                        className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition-all ${
                           active
-                            ? 'bg-[#D2FF00] text-[#0E1012]'
+                            ? 'text-[#0E1012]'
                             : 'text-white/65 hover:bg-white/8 hover:text-white'
                         }`}
+                        style={active ? { backgroundColor: r.accentHex } : undefined}
                       >
                         <span
-                          className={`font-mono-code text-[10px] ${
-                            active ? 'text-[#0E1012]/70' : 'text-white/40'
-                          }`}
-                        >
-                          {r.code}
-                        </span>
+                          className="h-1.5 w-1.5 rounded-full"
+                          style={{ backgroundColor: active ? '#0E1012' : r.accentHex }}
+                        />
                         <span>{r.shortLabel}</span>
                       </button>
                     )
@@ -787,7 +909,37 @@ export function App() {
         </section>
 
         {/* =====================================================================
-            PERDE 3 · 3D KAPSÜL (Karbon-Titanyum & Optik Cam · Tek Marka Dili)
+            ÖZEL GEÇİŞ KÖPRÜSÜ · BEYİN -> 3D ELİPS TOZ YÖRÜNGESİ -> KAPSÜL DOĞUŞU
+            (Hoca kaydırırken beynin elips yörüngeye dönüşüp kapsülü doğurduğunu tam merkezde net izler!)
+           ===================================================================== */}
+        <section
+          id="morph-bridge"
+          ref={morphBridgeRef}
+          className="c-fg pointer-events-none relative min-h-[125svh] px-6 md:px-12"
+        >
+          <div className="sticky top-0 flex h-svh flex-col justify-between pt-24 pb-10">
+            <div className="mx-auto flex w-full max-w-[1380px] items-center justify-between">
+              <span
+                className="font-mono-code text-[10px] tracking-[0.2em] uppercase sm:text-[11px]"
+                style={{ color: currentProfile.accentHex }}
+              >
+                002.5 / FAZ DÖNÜŞÜMÜ · SİNAPTİK YÖRÜNGE
+              </span>
+              <span className="font-mono-code hidden text-[10px] tracking-[0.18em] text-white/45 uppercase sm:inline">
+                20.000 NÖRON → ELİPS YÖRÜNGE → AXON-01
+              </span>
+            </div>
+
+            <div className="mx-auto w-full max-w-[1380px] text-center">
+              <p className="font-mono-code text-[10px] tracking-[0.22em] text-white/50 uppercase">
+                NÖRAL AĞDAN MOLEKÜLER TAŞIYICIYA · KAYDIRMAYA DEVAM ET ↓
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* =====================================================================
+            PERDE 3 · 3D KAPSÜL (Mat Seramik & Optik Cam · Seçili Profil Rengiyle Uyumlu)
            ===================================================================== */}
         <section
           id="capsule"
@@ -835,11 +987,16 @@ export function App() {
                           onClick={() => setCapsuleProfile(prof.id)}
                           className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-3.5 py-2 text-xs font-medium transition-all ${
                             active
-                              ? 'bg-[#D2FF00] text-[#0E1012]'
+                              ? 'text-[#0E1012]'
                               : 'text-white/70 hover:bg-white/8 hover:text-white'
                           }`}
+                          style={active ? { backgroundColor: prof.accentHex } : undefined}
                         >
-                          <span className="font-mono-code text-[10px] opacity-70">{prof.code}</span>
+                          <span
+                            className="h-1.5 w-1.5 rounded-full"
+                            style={{ backgroundColor: active ? '#0E1012' : prof.accentHex }}
+                          />
+                          <span className="font-mono-code text-[10px] opacity-75">{prof.code}</span>
                           <span>{prof.label}</span>
                         </button>
                       )
@@ -852,7 +1009,7 @@ export function App() {
               </Reveal>
             </div>
 
-            <div className="mt-8 space-y-10 lg:mt-12 lg:space-y-12">
+            <div className="relative mt-8 space-y-10 lg:mt-12 lg:space-y-12">
               {SITE_CONFIG.capsule.beats.map((beat) => {
                 const isRight = beat.align === 'right'
                 return (
@@ -864,8 +1021,12 @@ export function App() {
                       className={`hud-panel rounded-2xl p-6 md:p-8 lg:col-span-5 ${
                         isRight ? 'lg:col-start-8' : 'lg:col-start-1'
                       }`}
+                      style={{ borderColor: `${currentProfile.accentHex}28` }}
                     >
-                      <span className="font-mono-code text-[11px] tracking-[0.18em] text-[#D2FF00] uppercase">
+                      <span
+                        className="font-mono-code text-[11px] tracking-[0.18em] uppercase"
+                        style={{ color: currentProfile.accentHex }}
+                      >
                         {beat.code} / {beat.pose}
                       </span>
 
@@ -880,7 +1041,8 @@ export function App() {
                           <li key={pt} className="flex items-start gap-2.5">
                             <span
                               aria-hidden="true"
-                              className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-[#D2FF00]"
+                              className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full"
+                              style={{ backgroundColor: currentProfile.accentHex }}
                             />
                             <span>{pt}</span>
                           </li>
@@ -899,36 +1061,41 @@ export function App() {
                   </article>
                 )
               })}
-            </div>
 
-            {/* Yapışkan Alt Profil Seçici */}
-            <div className="sticky bottom-6 z-30 mt-6 flex justify-center">
-              <div
-                role="group"
-                aria-label="Hızlı kapsül profil değiştirici"
-                className="hud-dock no-scrollbar inline-flex max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto rounded-full p-1.5"
-              >
-                <span className="font-mono-code hidden px-3 text-[10px] tracking-[0.16em] text-white/45 uppercase sm:inline">
-                  PROFİL
-                </span>
-                {SITE_CONFIG.capsule.profiles.map((prof) => {
-                  const active = prof.id === capsuleProfile
-                  return (
-                    <button
-                      key={`dock-${prof.id}`}
-                      type="button"
-                      onClick={() => setCapsuleProfile(prof.id)}
-                      className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition-all ${
-                        active
-                          ? 'bg-[#D2FF00] text-[#0E1012]'
-                          : 'text-white/70 hover:bg-white/8 hover:text-white'
-                      }`}
-                    >
-                      <span>{prof.code}</span>
-                      <span className="hidden sm:inline">· {prof.band}</span>
-                    </button>
-                  )
-                })}
+              {/* Yapışkan Alt Profil Seçici: yalnızca 3 CAD durağı boyunca sabit kalır, başlığa binmez */}
+              <div className="sticky bottom-6 z-30 flex justify-center">
+                <div
+                  role="group"
+                  aria-label="Hızlı kapsül profil değiştirici"
+                  className="hud-dock no-scrollbar inline-flex max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto rounded-full p-1.5"
+                >
+                  <span className="font-mono-code hidden px-3 text-[10px] tracking-[0.16em] text-white/45 uppercase sm:inline">
+                    PROFİL
+                  </span>
+                  {SITE_CONFIG.capsule.profiles.map((prof) => {
+                    const active = prof.id === capsuleProfile
+                    return (
+                      <button
+                        key={`dock-${prof.id}`}
+                        type="button"
+                        onClick={() => setCapsuleProfile(prof.id)}
+                        className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition-all ${
+                          active
+                            ? 'text-[#0E1012]'
+                            : 'text-white/70 hover:bg-white/8 hover:text-white'
+                        }`}
+                        style={active ? { backgroundColor: prof.accentHex } : undefined}
+                      >
+                        <span
+                          className="h-1.5 w-1.5 rounded-full"
+                          style={{ backgroundColor: active ? '#0E1012' : prof.accentHex }}
+                        />
+                        <span>{prof.code}</span>
+                        <span className="hidden sm:inline">· {prof.band}</span>
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
             </div>
           </div>
@@ -946,7 +1113,8 @@ export function App() {
             <div className="grid items-end gap-8 border-b pb-12 b-line lg:grid-cols-12">
               <div className="lg:col-span-8">
                 <Reveal>
-                  <p className="font-mono-code c-muted text-[11px] tracking-[0.2em] uppercase">
+                  <p className="inline-flex items-center gap-2 rounded-full bg-[#0E1012] px-3 py-1 font-mono-code text-[10px] tracking-[0.18em] uppercase" style={{ color: currentProfile.accentHex }}>
+                    <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: currentProfile.accentHex }} />
                     {SITE_CONFIG.manifesto.indexTag}
                   </p>
                 </Reveal>
@@ -980,10 +1148,9 @@ export function App() {
                       <div className="flex items-center justify-between md:w-20 md:shrink-0">
                         <span
                           className={`font-mono-code inline-flex items-center rounded-full px-2.5 py-0.5 text-xs tracking-[0.14em] whitespace-nowrap transition-colors ${
-                            isOpen
-                              ? 'bg-[#0E1012] text-[#D2FF00]'
-                              : 'c-muted bg-transparent'
+                            isOpen ? 'bg-[#0E1012]' : 'c-muted bg-transparent'
                           }`}
+                          style={isOpen ? { color: currentProfile.accentHex } : undefined}
                         >
                           {row.code}
                         </span>
@@ -1092,6 +1259,27 @@ export function App() {
             <span>{SITE_CONFIG.finale.footerLeft}</span>
             <span>{SITE_CONFIG.finale.footerRight}</span>
           </div>
+
+          {/* En altta aşağı kaydırmaya devam edince dolan sonsuz döngü (Infinite Loop) şeridi */}
+          <button
+            type="button"
+            onClick={triggerInfiniteLoop}
+            className="group mx-auto mt-8 flex w-full max-w-[1380px] cursor-pointer flex-col gap-2.5 rounded-2xl border border-white/10 bg-white/[0.025] px-5 py-4 text-left transition-colors hover:border-[#D2FF00]/45 hover:bg-white/[0.04]"
+          >
+            <div className="font-mono-code flex items-center justify-between text-[10px] tracking-[0.18em] text-white/60 uppercase">
+              <span>SONSUZ DÖNGÜ · BAŞA DÖNMEK İÇİN AŞAĞI KAYDIRMAYA DEVAM ET</span>
+              <span className="text-[#D2FF00] transition-transform group-hover:translate-x-0.5">
+                001 KORTEKS ↻
+              </span>
+            </div>
+            <div className="h-[2px] w-full overflow-hidden rounded-full bg-white/10">
+              <div
+                ref={loopBarRef}
+                className="h-full w-full origin-left bg-[#D2FF00]"
+                style={{ transform: 'scaleX(0)' }}
+              />
+            </div>
+          </button>
         </footer>
       </main>
     </div>

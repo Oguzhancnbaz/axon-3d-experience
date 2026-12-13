@@ -162,15 +162,15 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
   topGlassGeo.computeVertexNormals()
 
   const glassOuterMat = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color('#e8f3ff'),
-    roughness: 0.04,
-    metalness: 0.08,
+    color: new THREE.Color('#f4f7f8'),
+    roughness: 0.03,
+    metalness: 0.02,
     clearcoat: 1.0,
     clearcoatRoughness: 0.02,
-    reflectivity: 1.0,
+    reflectivity: 0.92,
     transparent: true,
-    opacity: 0.34,
-    envMapIntensity: 2.6,
+    opacity: 0.24,
+    envMapIntensity: 1.85,
     depthWrite: false,
     side: THREE.FrontSide,
   })
@@ -230,12 +230,14 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
     new THREE.Vector2(R - 0.055, 0.115),
   ]
   const collarGeo = new THREE.LatheGeometry(collarProfile, 64)
+  // Sert krom yerine ipeksi mat seramik-saten medikal mühür yakası
   const collarMat = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color('#cfd6e2'),
-    metalness: 0.96,
-    roughness: 0.16,
-    clearcoat: 0.5,
-    envMapIntensity: 2.1,
+    color: new THREE.Color('#dfe4e6'),
+    metalness: 0.22,
+    roughness: 0.34,
+    clearcoat: 0.55,
+    clearcoatRoughness: 0.24,
+    envMapIntensity: 1.2,
   })
   const collarMesh = new THREE.Mesh(collarGeo, collarMat)
   topAssembly.add(collarMesh)
@@ -260,13 +262,14 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
   const bottomGeo = new THREE.LatheGeometry(bottomProfile, 64)
   bottomGeo.computeVertexNormals()
 
+  // Metalik çelik yerine lüks mat seramik / saten biyo-polimer kapsül alt gövdesi
   const titaniumMat = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color('#1c212e'),
-    metalness: 0.88,
-    roughness: 0.24,
-    clearcoat: 0.45,
-    clearcoatRoughness: 0.18,
-    envMapIntensity: 2.0,
+    color: new THREE.Color('#1c2026'),
+    metalness: 0.14,
+    roughness: 0.38,
+    clearcoat: 0.62,
+    clearcoatRoughness: 0.22,
+    envMapIntensity: 1.1,
   })
   const bottomMesh = new THREE.Mesh(bottomGeo, titaniumMat)
   bottomAssembly.add(bottomMesh)
@@ -315,11 +318,11 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
   const helixGeoA = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(helixPtsA), 56, 0.015, 8, false)
   const helixGeoB = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(helixPtsB), 56, 0.015, 8, false)
   const helixStrandMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#dce2de'),
+    color: new THREE.Color('#eef2ee'),
     emissive: new THREE.Color('#D2FF00'),
-    emissiveIntensity: 1.15,
-    metalness: 0.6,
-    roughness: 0.22,
+    emissiveIntensity: 0.92,
+    metalness: 0.14,
+    roughness: 0.28,
   })
   coreAssembly.add(new THREE.Mesh(helixGeoA, helixStrandMat))
   coreAssembly.add(new THREE.Mesh(helixGeoB, helixStrandMat))
@@ -327,15 +330,16 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
   // 140 Aktif Biyo-Mikro Kürecik (InstancedMesh — tek draw call!)
   const BEAD_COUNT = 140
   const beadGeo = new THREE.SphereGeometry(0.056, 16, 12)
+  // Bilye/çelik yerine yarı parlak jelatinimsi klinik mikro-küreler
   const beadMat = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color('#ffffff'),
-    metalness: 0.42,
-    roughness: 0.14,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.08,
+    metalness: 0.06,
+    roughness: 0.22,
+    clearcoat: 0.9,
+    clearcoatRoughness: 0.12,
     emissive: new THREE.Color('#2a3022'),
-    emissiveIntensity: 0.35,
-    envMapIntensity: 2.0,
+    emissiveIntensity: 0.32,
+    envMapIntensity: 1.35,
   })
   const beadsMesh = new THREE.InstancedMesh(beadGeo, beadMat, BEAD_COUNT)
   beadsMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
@@ -344,9 +348,9 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
 
   const beads: MicroBeadSpec[] = []
   const tmpColor = new THREE.Color()
-  const cCobalt = new THREE.Color('#8e959c')
+  const cCobalt = new THREE.Color('#cfd6dc')
   const cAmber = new THREE.Color('#D2FF00')
-  const cPlatinum = new THREE.Color('#f1f3f2')
+  const cPlatinum = new THREE.Color('#f7f8f6')
 
   for (let i = 0; i < BEAD_COUNT; i++) {
     // Cam hazne içinde organik dolu dağılım (y: 0.08..1.18, r < 0.42)
@@ -431,14 +435,14 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
     bottomAssembly.position.y = -smoothE * 0.76
     coreAssembly.rotation.y = timeSec * (0.28 + smoothE * 0.65) * releaseSpeed
 
-    // Materyalleri koyu Keynote <-> açık inci stüdyo ışığına uyarla (sıfır per-frame allocation)
+    // Materyalleri yumuşak seramik-cam ve aktif profil rengine uyarla
     glassRimMat.uniforms.uAccent.value.copy(accentColor)
     glassRimMat.uniforms.uLightBlend.value = lightBlend
     glassOuterMat.color.copy(glassDarkTint).lerp(glassLightTint, lightBlend)
-    glassOuterMat.opacity = THREE.MathUtils.lerp(0.32, 0.30, lightBlend)
-    glassOuterMat.envMapIntensity = THREE.MathUtils.lerp(2.7, 2.35, lightBlend)
-    titaniumMat.color.copy(titanDarkTint).lerp(titanLightTint, lightBlend * 0.45)
-    titaniumMat.envMapIntensity = THREE.MathUtils.lerp(2.1, 2.5, lightBlend)
+    glassOuterMat.opacity = THREE.MathUtils.lerp(0.24, 0.26, lightBlend)
+    glassOuterMat.envMapIntensity = THREE.MathUtils.lerp(1.85, 1.9, lightBlend)
+    titaniumMat.color.copy(titanDarkTint).lerp(titanLightTint, lightBlend * 0.4)
+    titaniumMat.envMapIntensity = THREE.MathUtils.lerp(1.15, 1.35, lightBlend)
 
     telemetryRingMat.color.copy(accentColor)
     telemetryRingMat.emissive.copy(accentColor)
@@ -505,9 +509,9 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
       beadsMesh.setMatrixAt(i, dummy.matrix)
 
       if (b.tier === 0) {
-        curBeadColor.copy(cCobalt).lerp(accentColor, 0.25)
+        curBeadColor.copy(cCobalt).lerp(accentColor, 0.32)
       } else if (b.tier === 1) {
-        curBeadColor.copy(cAmber)
+        curBeadColor.copy(accentColor)
       } else {
         curBeadColor.copy(cPlatinum)
       }

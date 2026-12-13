@@ -4,16 +4,18 @@ import { ORDER, onFrame } from '../engine/ticker'
 interface NeuralOscilloscopeProps {
   frequencyHz: number
   stimulusRate: number
+  accentHex: string
   motionEnabled: boolean
 }
 
 /**
  * Tek Tempus v1 döngüsüyle çalışan sessiz, yüksek hassasiyetli EEG osiloskop:
- * Seçili beyin bölgesinin frekans bandını ve uyarım çarpanını tek imza vurgu renginde (#D2FF00) çizer.
+ * Seçili beyin bölgesinin frekans bandını ve uyarım çarpanını o lobun vurgu renginde çizer.
  */
 export function NeuralOscilloscope({
   frequencyHz,
   stimulusRate,
+  accentHex,
   motionEnabled,
 }: NeuralOscilloscopeProps) {
   const pathRef = useRef<SVGPathElement>(null)
@@ -71,15 +73,15 @@ export function NeuralOscilloscope({
         <path
           ref={glowPathRef}
           fill="none"
-          stroke="#D2FF00"
+          stroke={accentHex}
           strokeWidth="3.5"
           strokeLinecap="round"
-          strokeOpacity="0.18"
+          strokeOpacity="0.2"
         />
         <path
           ref={pathRef}
           fill="none"
-          stroke="#D2FF00"
+          stroke={accentHex}
           strokeWidth="1.35"
           strokeLinecap="round"
         />

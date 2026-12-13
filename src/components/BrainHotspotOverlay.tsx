@@ -63,33 +63,41 @@ export const BrainHotspotOverlay = forwardRef<BrainHotspotOverlayHandle, BrainHo
             >
               <span
                 className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-transform duration-300 group-hover:scale-125 ${
-                  isActive
-                    ? 'scale-110 border-[#D2FF00] bg-[#D2FF00]/18 shadow-[0_0_14px_rgba(210,255,0,0.45)]'
-                    : 'border-white/30 bg-[#0E1012]/70'
+                  isActive ? 'scale-110' : 'border-white/30 bg-[#0E1012]/70'
                 }`}
+                style={
+                  isActive
+                    ? {
+                        borderColor: r.accentHex,
+                        backgroundColor: `${r.accentHex}28`,
+                        boxShadow: `0 0 14px ${r.accentHex}70`,
+                      }
+                    : undefined
+                }
               >
                 <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    isActive ? 'bg-[#D2FF00]' : 'bg-white/75 group-hover:bg-[#D2FF00]'
-                  }`}
+                  className="h-1.5 w-1.5 rounded-full"
+                  style={{ backgroundColor: isActive ? r.accentHex : 'rgba(255,255,255,0.75)' }}
                 />
               </span>
 
               <span
                 aria-hidden="true"
                 className={`h-px transition-all duration-300 ${
-                  isActive ? 'w-4 bg-[#D2FF00]/70' : 'w-1.5 bg-white/25 group-hover:w-4 group-hover:bg-[#D2FF00]/70'
+                  isActive ? 'w-4' : 'w-1.5 bg-white/25 group-hover:w-4'
                 }`}
+                style={isActive ? { backgroundColor: `${r.accentHex}b0` } : undefined}
               />
 
               <span
                 className={`font-mono-code inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] tracking-[0.14em] whitespace-nowrap uppercase backdrop-blur-md transition-all duration-300 ${
                   isActive
-                    ? 'border-[#D2FF00]/45 bg-[#0E1012]/90 text-white'
+                    ? 'bg-[#0E1012]/90 text-white'
                     : 'border-white/14 bg-[#0E1012]/75 text-white/70 group-hover:border-white/35 group-hover:text-white'
                 }`}
+                style={isActive ? { borderColor: `${r.accentHex}70` } : undefined}
               >
-                <span className={isActive ? 'text-[#D2FF00]' : 'text-white/55 group-hover:text-[#D2FF00]'}>
+                <span style={{ color: isActive ? r.accentHex : 'rgba(255,255,255,0.6)' }}>
                   {r.code}
                 </span>
                 <span
