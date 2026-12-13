@@ -13,6 +13,7 @@ export interface BrainRegionInfo {
   lobeTag: string
   frequencyHz: number
   bandLabel: string
+  accentHex: string
   summary: string
   metrics: Array<{ label: string; value: string }>
   cameraYaw: number
@@ -26,6 +27,7 @@ export interface CapsuleProfile {
   code: string
   label: string
   band: string
+  accentHex: string
   releaseSpeed: number
   dosageDensity: number
   note: string
@@ -90,6 +92,7 @@ export const SITE_CONFIG = {
         lobeTag: 'ÖN LOB · YÜRÜTÜCÜ ODAK',
         frequencyHz: 40,
         bandLabel: '40 HZ GAMMA',
+        accentHex: '#D2FF00',
         summary:
           'Karar alma, derin odak ve çalışma belleğinin komuta merkezi. Yüksek frekanslı gamma senkronizasyonu kortikal gürültüyü süzerek kesintisiz dikkat penceresi açar.',
         metrics: [
@@ -110,6 +113,7 @@ export const SITE_CONFIG = {
         lobeTag: 'MEDİAL TEMPORAL · KODLAMA',
         frequencyHz: 8,
         bandLabel: '8 HZ THETA',
+        accentHex: '#F5B952',
         summary:
           'Kısa süreli veriyi kalıcı sinaptik köprülere dönüştüren nöroplastisite çekirdeği. BDNF ekspresyonu ve ritmik theta dalgaları yeni dendritik dallanmayı hızlandırır.',
         metrics: [
@@ -130,6 +134,7 @@ export const SITE_CONFIG = {
         lobeTag: 'ÜST KORTEKS · MEKANSAL AKIŞ',
         frequencyHz: 20,
         bandLabel: '20 HZ BETA',
+        accentHex: '#5EEAD4',
         summary:
           'Duyusal entegrasyon, çoklu görev koordinasyonu ve hızla değişen uyaranlara refleksif adaptasyon. İki yarımküre arasındaki korpus kallozum trafiğini dengeler.',
         metrics: [
@@ -150,6 +155,7 @@ export const SITE_CONFIG = {
         lobeTag: 'AMİGDALA HATTI · STRES FİLTRESİ',
         frequencyHz: 10,
         bandLabel: '10 HZ ALPHA',
+        accentHex: '#C4B5FD',
         summary:
           'Yüksek baskı ve zaman kısıtı altında aşırı kortizol ateşlenmesini sönümleyen denge devresi. Zihni yüksek performans ile sakin berraklık arasındaki ideal eşikte tutar.',
         metrics: [
@@ -170,6 +176,7 @@ export const SITE_CONFIG = {
         lobeTag: 'ARKA LOB · GÖRSEL ZAMANLAMA',
         frequencyHz: 14,
         bandLabel: '14 HZ SMR',
+        accentHex: '#7DD3FC',
         summary:
           'Milisaniye hassasiyetinde görsel-uzamsal işleme ve bilişsel ritim senkronizasyonu. Uzun oturumlarda mental yorgunluğu geciktiren otonom dengeleyici.',
         metrics: [
@@ -195,6 +202,7 @@ export const SITE_CONFIG = {
         code: 'G-40',
         label: '40 Hz Gamma · Odak',
         band: '40 Hz',
+        accentHex: '#D2FF00',
         releaseSpeed: 1.25,
         dosageDensity: 1.15,
         note: 'Yüksek yoğunluklu odak ve yürütücü berraklık fazı.',
@@ -204,6 +212,7 @@ export const SITE_CONFIG = {
         code: 'T-08',
         label: '8 Hz Theta · Hafıza',
         band: '8 Hz',
+        accentHex: '#F5B952',
         releaseSpeed: 0.9,
         dosageDensity: 1.0,
         note: 'Hipokampal kodlama ve dendritik plastisite fazı.',
@@ -213,6 +222,7 @@ export const SITE_CONFIG = {
         code: 'D-02',
         label: '2 Hz Delta · Onarım',
         band: '2 Hz',
+        accentHex: '#C4B5FD',
         releaseSpeed: 0.62,
         dosageDensity: 0.85,
         note: 'Kortikal dinlenme ve gece yenilenme fazı.',

@@ -9,6 +9,9 @@ export interface NeuralCortexUpdateParams {
   activeRegion: number
   focusMix: number
   morphToHalo: number
+  /** 0..1 Beyaz bölüme geçerken elips yörüngenin perde gibi dışa genişleyip erimesi */
+  haloDisperse: number
+  accentColor: THREE.Color
   stimulusRate: number
   motionScale: number
   pixelRatio: number
@@ -52,10 +55,10 @@ function classifyRegion(x: number, y: number, z: number, isCerebellum: boolean):
 }
 
 /**
- * Sessiz Lüks 20.000 Platin-Grafit Nöronlu 3D Anatomik Beyin + 440 Yüzey Akson Yolu:
- * - Gökkuşağı neonları ve çocukça tıklama şok dalgaları tamamen kaldırıldı.
- * - Heykelsi platin-gümüş ve derin antrasit korteks dokusu; yalnızca odaklanılan anatomik lob
- *   ve zarif sinaptik iletim kıvılcımları tek imza vurgu renginde (#D2FF00) parlar.
+ * 20.000 Platin-Grafit Nöronlu 3D Anatomik Beyin -> 3-Bantlı Elips Toz Yörüngesi:
+ * - Seçilen anatomik lob ve kapsül profili kendi rafine editoryal renginde parlar.
+ * - Morph Köprüsü'nde beyin tüm 20.000 nöronuyla belirgin, pırıl pırıl dönen
+ *   3-bantlı bir elips gezegen yörüngesine çözülür; beyaz sayfada perde gibi dışa açılıp erir.
  * - Toplam yalnızca 4 draw call!
  */
 export function createNeuralCortexRig(): NeuralCortexRig {
@@ -197,18 +200,21 @@ export function createNeuralCortexRig(): NeuralCortexRig {
     seeds[i3 + 1] = isHubStar ? 1.32 + rand() * 0.58 : 0.46 + rand() * 0.44
     seeds[i3 + 2] = fold
 
-    // Kapsül sahnesi için zarif eğimli platin-volt yörünge halkası
-    const arm = i % 3
+    // Kapsül etrafında net, belirgin, 3-bantlı eğimli elips gezegen yörüngesi
+    const ringBand = i % 3
     const hAngle = rand() * Math.PI * 2
-    const bandR = 1.68 + Math.pow(rand(), 0.95) * 1.42
-    const spiralTwist = (arm / 3) * Math.PI * 2 + bandR * 0.55
-    const rx = Math.cos(hAngle + spiralTwist) * bandR
-    const rz = Math.sin(hAngle + spiralTwist) * bandR
-    const ry = (rand() - 0.5) * 0.18 + Math.sin(hAngle * 2.0) * 0.1
-    const tilt = 0.38
-    haloPositions[i3] = rx
-    haloPositions[i3 + 1] = ry * Math.cos(tilt) - rz * Math.sin(tilt)
-    haloPositions[i3 + 2] = ry * Math.sin(tilt) + rz * Math.cos(tilt) - 0.45
+    const ellipseBaseR = ringBand === 0 ? 1.5 : ringBand === 1 ? 2.0 : 2.55
+    const jitterR = (rand() - 0.5) * 0.22
+    const rx = Math.cos(hAngle) * (ellipseBaseR + jitterR) * 1.2
+    const rz = Math.sin(hAngle) * (ellipseBaseR + jitterR) * 0.78
+    const ry = (rand() - 0.5) * 0.08 + Math.sin(hAngle * 2.0) * 0.04
+    const tiltX = 0.48
+    const tiltZ = -0.22
+    const ty1 = ry * Math.cos(tiltX) - rz * Math.sin(tiltX)
+    const tz1 = ry * Math.sin(tiltX) + rz * Math.cos(tiltX)
+    haloPositions[i3] = rx * Math.cos(tiltZ) - ty1 * Math.sin(tiltZ)
+    haloPositions[i3 + 1] = rx * Math.sin(tiltZ) + ty1 * Math.cos(tiltZ)
+    haloPositions[i3 + 2] = tz1 - 0.12
 
     if (roll < 0.91 && fold > 0.58 && surfaceHubs.length < 260 && rand() < 0.022) {
       surfaceHubs.push({ pos: new THREE.Vector3(x, y, z), region: reg, hemi })
@@ -229,8 +235,10 @@ export function createNeuralCortexRig(): NeuralCortexRig {
       uTime: { value: 0 },
       uPixelRatio: { value: 1.5 },
       uMorph: { value: 0 },
+      uDisperse: { value: 0 },
       uFocusMix: { value: 0 },
       uActiveRegion: { value: 0 },
+      uAccent: { value: new THREE.Color('#D2FF00') },
       uStimulus: { value: 1.0 },
       uMotion: { value: 1.0 },
       uPointer: { value: new THREE.Vector3(0, 0, 10) },
@@ -244,6 +252,7 @@ export function createNeuralCortexRig(): NeuralCortexRig {
       uniform float uTime;
       uniform float uPixelRatio;
       uniform float uMorph;
+      uniform float uDisperse;
       uniform float uFocusMix;
       uniform float uActiveRegion;
       uniform float uStimulus;
@@ -264,15 +273,15 @@ export function createNeuralCortexRig(): NeuralCortexRig {
         float fold = aSeed.z;
 
         float m = smoothstep(0.0, 1.0, uMorph);
-        float swirlAng = m * (1.0 - m) * 2.6 + m * uTime * 0.12 * uMotion;
+        // Beyinden elips yörüngeye geçerken güçlü sarmal çözülme + belirgin elips dönüşü
+        float swirlAng = m * (1.0 - m) * 3.6 + m * uTime * 0.3 * uMotion;
         float cs = cos(swirlAng);
         float sn = sin(swirlAng);
 
-        vec3 hPos = aHaloPos;
+        vec3 hPos = aHaloPos * (1.0 + uDisperse * 1.45);
         hPos.xz = mat2(cs, -sn, sn, cs) * hPos.xz;
         vec3 pos = mix(position, hPos, m);
 
-        // Sakin kortikal nefes ritmi
         float breath = sin(uTime * 0.75 * uMotion + phase) * 0.011;
         vec3 nDir = normalize(pos + vec3(0.0001));
         pos += nDir * breath;
@@ -280,11 +289,9 @@ export function createNeuralCortexRig(): NeuralCortexRig {
         float isTarget = 1.0 - step(0.4, abs(aRegion - uActiveRegion));
         float focusWeight = mix(1.0, mix(0.24, 1.0, isTarget), uFocusMix * (1.0 - m));
 
-        // Kontrollü, sessiz biyo-elektrik akış dalgası
         float waveCoord = dot(pos, vec3(0.55, 0.35, 0.75)) * 2.4 - uTime * (1.35 * uStimulus) * uMotion;
         float wave = pow(max(0.0, sin(waveCoord + phase * 0.35)), 8.0);
 
-        // İmleç yaklaşınca çok zarif, seçkin fiziksel ayrılma (çocukça patlama yok)
         vec4 worldPos = modelMatrix * vec4(pos, 1.0);
         vec3 toPtr = worldPos.xyz - uPointer;
         float ptrDist = length(toPtr);
@@ -299,18 +306,17 @@ export function createNeuralCortexRig(): NeuralCortexRig {
         gl_Position = projectionMatrix * mvPos;
 
         float dist = max(1.2, -mvPos.z);
-        // Aktif lobda veya dalga/imleç temas anında #D2FF00 Volt parıltısı
         float voltEnergy = clamp(
           wave * 0.75 +
           ptrGlow * 0.55 +
-          isTarget * uFocusMix * 0.78 * (1.0 - m),
+          isTarget * uFocusMix * 0.85 * (1.0 - m),
           0.0,
           1.0
         );
 
         float baseSize = (9.0 + fold * 9.8) * sizeScale;
-        float boost = 1.0 + wave * 0.35 + isTarget * uFocusMix * 0.16;
-        float haloDamp = mix(1.0, 0.38, m);
+        float boost = 1.0 + wave * 0.35 + isTarget * uFocusMix * 0.18;
+        float haloDamp = mix(1.0, 0.55, m) * (1.0 - uDisperse * 0.5);
         gl_PointSize = clamp((baseSize * boost * haloDamp * uPixelRatio) / dist, 1.3, 18.0);
 
         vVolt = voltEnergy;
@@ -322,6 +328,8 @@ export function createNeuralCortexRig(): NeuralCortexRig {
       }
     `,
     fragmentShader: /* glsl */ `
+      uniform vec3 uAccent;
+      uniform float uDisperse;
       varying float vVolt;
       varying float vFocus;
       varying float vFold;
@@ -338,21 +346,19 @@ export function createNeuralCortexRig(): NeuralCortexRig {
         float halo = pow(max(0.0, 1.0 - d * 2.0), 3.4) * (0.34 + vIsHub * 0.3);
         float shape = core * 0.9 + halo;
 
-        // MONOKROM PLATİN-GRAFİT KORTEKS + TEK İMZA VURGU (#D2FF00 VOLT)
         vec3 deepGraphite = vec3(0.20, 0.23, 0.26);
         vec3 platinumRidge = vec3(0.84, 0.87, 0.89);
-        vec3 spotVolt = vec3(0.824, 1.0, 0.0); // #D2FF00
 
         vec3 mono = mix(deepGraphite, platinumRidge, vDepth * 0.62 + vFold * 0.38);
-        // Sadece aktif lob ve ince sinaps kıvılcımları #D2FF00 alır; geri kalan saf platin-gümüş kalır!
-        float voltMix = vVolt * (0.28 + vFold * 0.52 + vIsHub * 0.2);
-        vec3 col = mix(mono, spotVolt, clamp(voltMix, 0.0, 0.92));
+        float haloTint = vMorph * (0.36 + vIsHub * 0.45);
+        float accentMix = max(vVolt * (0.36 + vFold * 0.54 + vIsHub * 0.18), haloTint);
+        vec3 col = mix(mono, uAccent, clamp(accentMix, 0.0, 0.94));
         col = mix(col, vec3(0.97, 0.99, 0.96), core * (0.28 + vIsHub * 0.25) * (0.5 + vDepth * 0.5));
 
         float alpha = shape * (0.22 + vFold * 0.58 + vIsHub * 0.14) * vFocus * (0.34 + vDepth * 0.66);
-        alpha *= mix(1.0, 0.22, vMorph);
+        alpha *= mix(1.0, 0.56, vMorph) * (1.0 - uDisperse);
 
-        gl_FragColor = vec4(col * (0.92 + vVolt * 0.35), clamp(alpha, 0.0, 0.88));
+        gl_FragColor = vec4(col * (0.94 + vVolt * 0.36), clamp(alpha, 0.0, 0.9));
       }
     `,
   })
@@ -361,7 +367,7 @@ export function createNeuralCortexRig(): NeuralCortexRig {
   pointsMesh.frustumCulled = false
   root.add(pointsMesh)
 
-  // 440 Yüzey-Saran İnce Platin Akson Fiberi (#D2FF00 İletim Kıvılcımlı)
+  // 440 Yüzey-Saran İnce Platin Akson Fiberi
   const linePos: number[] = []
   const lineMeta: number[] = []
   const SEGMENTS_PER_FIBER = 14
@@ -434,6 +440,7 @@ export function createNeuralCortexRig(): NeuralCortexRig {
       uMorph: { value: 0 },
       uFocusMix: { value: 0 },
       uActiveRegion: { value: 0 },
+      uAccent: { value: new THREE.Color('#D2FF00') },
       uStimulus: { value: 1.0 },
       uMotion: { value: 1.0 },
     },
@@ -461,6 +468,7 @@ export function createNeuralCortexRig(): NeuralCortexRig {
       uniform float uMorph;
       uniform float uFocusMix;
       uniform float uActiveRegion;
+      uniform vec3 uAccent;
       uniform float uStimulus;
       uniform float uMotion;
 
@@ -482,8 +490,7 @@ export function createNeuralCortexRig(): NeuralCortexRig {
         float focus = mix(1.0, mix(0.18, 1.25, isTarget), uFocusMix);
 
         vec3 silverLine = vec3(0.58, 0.62, 0.66);
-        vec3 spotVolt = vec3(0.824, 1.0, 0.0);
-        vec3 col = mix(silverLine, spotVolt, clamp(pulse * 0.85 + isTarget * uFocusMix * 0.45, 0.0, 1.0));
+        vec3 col = mix(silverLine, uAccent, clamp(pulse * 0.85 + isTarget * uFocusMix * 0.55, 0.0, 1.0));
 
         float alpha = (0.024 + pulse * 0.52) * focus * vis;
         gl_FragColor = vec4(col * (0.9 + pulse * 0.5), clamp(alpha, 0.0, 0.78));
@@ -494,7 +501,7 @@ export function createNeuralCortexRig(): NeuralCortexRig {
   const fiberLines = new THREE.LineSegments(fiberGeo, fiberMat)
   root.add(fiberLines)
 
-  // Aktif Lob Lazer Odak Retikülü (#D2FF00)
+  // Aktif Lob Lazer Odak Retikülü
   const beaconGroup = new THREE.Group()
   const beaconGeo = new THREE.TorusGeometry(0.13, 0.0038, 10, 56)
   const beaconInnerGeo = new THREE.SphereGeometry(0.022, 16, 16)
@@ -518,7 +525,6 @@ export function createNeuralCortexRig(): NeuralCortexRig {
   beaconGroup.add(beaconRing, beaconCore)
   root.add(beaconGroup)
 
-  // Kontrollü İç Derinlik Gölgesi (monokrom dolgunluk)
   const innerGlowGeo = new THREE.IcosahedronGeometry(0.9, 2)
   const innerGlowMat = new THREE.ShaderMaterial({
     transparent: true,
@@ -567,8 +573,10 @@ export function createNeuralCortexRig(): NeuralCortexRig {
     uP.uTime.value = p.timeSec
     uP.uPixelRatio.value = p.pixelRatio
     uP.uMorph.value = p.morphToHalo
+    uP.uDisperse.value = p.haloDisperse
     uP.uFocusMix.value = p.focusMix
     uP.uActiveRegion.value = regIdx
+    uP.uAccent.value.copy(p.accentColor)
     uP.uStimulus.value = p.stimulusRate
     uP.uMotion.value = p.motionScale
     uP.uPointer.value.copy(p.pointerWorld)
@@ -579,6 +587,7 @@ export function createNeuralCortexRig(): NeuralCortexRig {
     uF.uMorph.value = p.morphToHalo
     uF.uFocusMix.value = p.focusMix
     uF.uActiveRegion.value = regIdx
+    uF.uAccent.value.copy(p.accentColor)
     uF.uStimulus.value = p.stimulusRate
     uF.uMotion.value = p.motionScale
 
@@ -594,6 +603,7 @@ export function createNeuralCortexRig(): NeuralCortexRig {
       beaconRing.scale.setScalar(pulse)
       beaconRing.rotation.z = p.timeSec * 0.6
       beaconRing.rotation.x = Math.sin(p.timeSec * 0.45) * 0.35
+      beaconMat.color.copy(p.accentColor)
       beaconMat.opacity = beaconVis * 0.72
       beaconCoreMat.opacity = beaconVis * 0.9
     }
