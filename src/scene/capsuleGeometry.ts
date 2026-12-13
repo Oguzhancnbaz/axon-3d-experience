@@ -47,6 +47,8 @@ export interface BiotechCapsuleRig {
     releaseSpeed: number
     pointerLocal?: THREE.Vector3 | null
     spinKick?: number
+    /** 0: henüz doğmadı (yörünge tozu), 1: tamamen birleşmiş kapsül */
+    assemble?: number
   }) => void
   dispose: () => void
 }
@@ -136,6 +138,7 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
       uAccent: { value: new THREE.Color('#D2FF00') },
       uLightBlend: { value: 0 },
       uTime: { value: 0 },
+      uAssemble: { value: 1 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vNormalW;
@@ -153,6 +156,7 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
       uniform vec3 uAccent;
       uniform float uLightBlend;
       uniform float uTime;
+      uniform float uAssemble;
       varying vec3 vNormalW;
       varying vec3 vViewDir;
       varying vec3 vLocalPos;
@@ -190,6 +194,13 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
           0.0,
           0.92
         );
+        // Doğuş: cam kubbe alttan yukarı ince bir ışık taramasıyla örülür (ani belirme yok!)
+        float band = mix(-0.12, 1.42, uAssemble);
+        float reveal = smoothstep(band + 0.03, band - 0.1, vLocalPos.y);
+        float scan = exp(-pow((vLocalPos.y - band) * 15.0, 2.0)) *
+          (1.0 - smoothstep(0.8, 1.0, uAssemble)) * step(0.002, uAssemble);
+        col = mix(col, uAccent * 1.35 + vec3(0.12), scan * 0.7);
+        alpha = max(alpha * reveal, scan * 0.5);
         gl_FragColor = vec4(col, alpha);
       }
     `,
@@ -216,6 +227,7 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
     clearcoat: 0.35,
     clearcoatRoughness: 0.28,
     envMapIntensity: 0.95,
+    transparent: true,
   })
   const collarMesh = new THREE.Mesh(collarGeo, collarMat)
   topAssembly.add(collarMesh)
@@ -254,6 +266,7 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
     sheenRoughness: 0.55,
     sheenColor: new THREE.Color('#2d333b'),
     envMapIntensity: 0.85,
+    transparent: true,
   })
   const bottomMesh = new THREE.Mesh(bottomGeo, titaniumMat)
   bottomAssembly.add(bottomMesh)
@@ -267,6 +280,7 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
     emissiveIntensity: 1.85,
     roughness: 0.25,
     metalness: 0.15,
+    transparent: true,
   })
   const ringMesh = new THREE.Mesh(ringGeo, telemetryRingMat)
   ringMesh.position.y = -0.028
@@ -286,6 +300,7 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
     metalness: 0.35,
     roughness: 0.32,
     envMapIntensity: 1.0,
+    transparent: true,
   })
   const grooveA = new THREE.Mesh(grooveGeo, grooveMat)
   grooveA.position.y = -0.15
@@ -315,6 +330,7 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
     emissiveIntensity: 0.85,
     metalness: 0.12,
     roughness: 0.28,
+    transparent: true,
   })
   coreAssembly.add(new THREE.Mesh(helixGeoA, helixStrandMat))
   coreAssembly.add(new THREE.Mesh(helixGeoB, helixStrandMat))
@@ -329,6 +345,7 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
     emissiveIntensity: 0.35,
     roughness: 0.35,
     metalness: 0.15,
+    transparent: true,
   })
   const rungsMesh = new THREE.InstancedMesh(rungGeo, rungMat, RUNG_COUNT)
   const rungDummy = new THREE.Object3D()
@@ -372,6 +389,7 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
     emissive: new THREE.Color('#1d2118'),
     emissiveIntensity: 0.26,
     envMapIntensity: 1.2,
+    transparent: true,
   })
   const beadsMesh = new THREE.InstancedMesh(beadGeo, beadMat, BEAD_COUNT)
   beadsMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
@@ -451,6 +469,12 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
 
   let helixPhase = 0
   let beadPhase = 0
+  const tmpRing = new THREE.Vector3()
+  const ringTilt = new THREE.Euler(0.52, 0, -0.26, 'ZXY')
+  const sstep = (a: number, b: number, x: number) => {
+    const t = Math.max(0, Math.min(1, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+  }
 
   const update: BiotechCapsuleRig['update'] = ({
     dt,
@@ -462,39 +486,63 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
     releaseSpeed,
     pointerLocal,
     spinKick = 0,
+    assemble = 1,
   }) => {
     const e = Math.max(0, Math.min(1, explode))
     const smoothE = e * e * (3 - 2 * e)
     const stepDt = Math.min(0.033, Math.max(0.001, dt))
+    const asm = Math.max(0, Math.min(1, assemble))
+    const asmEase = sstep(0, 1, asm)
+    const unAsm = 1 - asmEase
 
-    // 3 parçaya ayrılan hassas Exploded CAD hareketi
-    topAssembly.position.y = smoothE * 0.76
-    bottomAssembly.position.y = -smoothE * 0.74
+    // Doğuş montajı: üst cam kubbe ve alt seramik gövde uzaktan süzülüp
+    // karşı yönlerde yumuşakça vidalanarak birleşir (pat diye belirme yok!)
+    topAssembly.position.y = smoothE * 0.76 + unAsm * unAsm * 1.15
+    bottomAssembly.position.y = -smoothE * 0.74 - unAsm * unAsm * 1.05
+    topAssembly.rotation.y = unAsm * 0.85
+    bottomAssembly.rotation.y = -unAsm * 0.85
     // Monoton faz entegrasyonu: patlatma veya profil değişiminde asla hızlı sıçrayarak dönmez!
     const motionFactor = timeSec > 0 ? 1 : 0
     helixPhase += stepDt * (0.14 + smoothE * 0.12) * releaseSpeed * motionFactor
     beadPhase += stepDt * 0.2 * releaseSpeed * motionFactor
     coreAssembly.rotation.y = helixPhase
 
+    const shellFade = sstep(0.04, 0.62, asm)
+    const coreFade = sstep(0.3, 0.88, asm)
+    const beadFade = sstep(0.0, 0.3, asm)
+    const glassFade = sstep(0.12, 0.92, asm)
+    // Parçalar tam kenetlendiği anda telemetri halkasında tek, sessiz bir kilit parlaması
+    const lockGlow = Math.exp(-Math.pow((asm - 0.9) * 9, 2))
+
     glassRimMat.uniforms.uAccent.value.copy(accentColor)
     glassRimMat.uniforms.uLightBlend.value = lightBlend
     glassRimMat.uniforms.uTime.value = timeSec
+    glassRimMat.uniforms.uAssemble.value = asm
     glassOuterMat.color.copy(glassDarkTint).lerp(glassLightTint, lightBlend)
-    glassOuterMat.opacity = THREE.MathUtils.lerp(0.13, 0.2, lightBlend)
+    glassOuterMat.opacity = THREE.MathUtils.lerp(0.13, 0.2, lightBlend) * glassFade
     titaniumMat.color.copy(ceramicDarkTint).lerp(ceramicLightTint, lightBlend * 0.45)
+    titaniumMat.opacity = shellFade
+    collarMat.opacity = shellFade
+    grooveMat.opacity = shellFade
 
     telemetryRingMat.color.copy(accentColor)
     telemetryRingMat.emissive.copy(accentColor)
-    telemetryRingMat.emissiveIntensity = THREE.MathUtils.lerp(1.85, 0.9, lightBlend)
+    telemetryRingMat.emissiveIntensity =
+      THREE.MathUtils.lerp(1.85, 0.9, lightBlend) * (1 + lockGlow * 1.1)
+    telemetryRingMat.opacity = shellFade
 
     helixStrandMat.emissive.copy(accentColor)
     helixStrandMat.emissiveIntensity = THREE.MathUtils.lerp(0.95, 0.5, lightBlend)
+    helixStrandMat.opacity = coreFade
     rungMat.emissive.copy(accentColor)
     rungMat.emissiveIntensity = THREE.MathUtils.lerp(0.38, 0.15, lightBlend)
+    rungMat.opacity = coreFade
+    capillaryMat.opacity = 0.22 * coreFade
 
     beadMat.emissive.copy(accentColor)
     beadMat.emissiveIntensity = THREE.MathUtils.lerp(0.28, 0.12, lightBlend)
-    shadowMat.opacity = lightBlend * 0.28
+    beadMat.opacity = beadFade
+    shadowMat.opacity = lightBlend * 0.28 * shellFade
 
     const activeScaleBoost = 0.76 + dosageDensity * 0.34
     for (let i = 0; i < BEAD_COUNT; i++) {
@@ -518,6 +566,25 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
         THREE.MathUtils.lerp(rz, hz, smoothE),
       )
 
+      // Doğuş: her mikro-inci elips yörünge tozundan sırayla kopup sarmal bir yay çizerek yerine akar
+      const delay = (i / BEAD_COUNT) * 0.42
+      const ti = Math.max(0, Math.min(1, (asm - delay) / 0.58))
+      const te = ti * ti * (3 - 2 * ti)
+      if (te < 0.999) {
+        const ringA = b.helixAngle * 0.6 + beadPhase * 0.6 + b.phase
+        const ringR = 1.55 + (i % 7) * 0.07
+        tmpRing
+          .set(
+            Math.cos(ringA) * ringR * 1.25,
+            Math.sin(ringA * 2 + b.phase) * 0.05,
+            Math.sin(ringA) * ringR * 0.72,
+          )
+          .applyEuler(ringTilt)
+        tmpRing.lerp(tmpBeadTarget, te)
+        tmpRing.y += Math.sin(te * Math.PI) * 0.22
+        tmpBeadTarget.copy(tmpRing)
+      }
+
       const freedom = 0.08 + smoothE * 0.92
       if (pointerLocal && smoothE > 0.05) {
         tmpBeadDelta.copy(tmpBeadTarget).add(b.dynOffset).sub(pointerLocal)
@@ -538,7 +605,9 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
       if (b.dynOffset.lengthSq() > 0.6 * 0.6) b.dynOffset.setLength(0.6)
 
       dummy.position.copy(tmpBeadTarget).addScaledVector(b.dynOffset, freedom)
-      dummy.scale.setScalar(b.scale * activeScaleBoost * (1 + smoothE * 0.14))
+      dummy.scale.setScalar(
+        b.scale * activeScaleBoost * (1 + smoothE * 0.14) * (0.32 + 0.68 * te),
+      )
       dummy.updateMatrix()
       beadsMesh.setMatrixAt(i, dummy.matrix)
 

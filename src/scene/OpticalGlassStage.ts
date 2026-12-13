@@ -120,6 +120,7 @@ export class OpticalGlassStage {
   private capPos = new THREE.Vector3(1.15, 0, 0)
   private capRot = new THREE.Euler(0.14, -0.35, -0.18)
   private capScale = 0.001
+  private capBirth = 0
   private capExplode = 0
   private capAutoSpinY = 0
   private capSpinY = 0
@@ -283,6 +284,7 @@ export class OpticalGlassStage {
     this.curManifesto = 0
     this.curFinale = 0
     this.capScale = 0.001
+    this.capBirth = 0
     this.capsuleRig.root.visible = false
   }
 
@@ -492,8 +494,17 @@ export class OpticalGlassStage {
     const capPresence = Math.max(bridgeCapBirth, clamp01(this.curCapsule))
     const capExitEase = smoothstep(0.0, 0.56, manifestoClean)
     const capVis = capPresence * (1 - capExitEase) * clamp01(1 - this.curFinale * 2.8)
+    // Doğuş/çözülüş ilerlemesi kendi yavaş zaman sabitiyle akış -> kapsül asla bir anda belirmez
+    const capWasHidden = this.capBirth < 0.006
+    this.capBirth = THREE.MathUtils.damp(
+      this.capBirth,
+      capVis,
+      capVis > this.capBirth ? 2.2 : 3.0,
+      dt,
+    )
+    if (this.capBirth < 0.004 && capVis < 0.004) this.capBirth = 0
 
-    if (capVis > 0.012) {
+    if (this.capBirth > 0.006) {
       const p = clamp01(state.capsuleProgress)
       const b12 = smoothstep(0.22, 0.42, p)
       const b23 = smoothstep(0.6, 0.8, p)
@@ -509,10 +520,16 @@ export class OpticalGlassStage {
       this.capVelX *= Math.exp(-4.2 * dt)
 
       const baseCapScale = (isNarrow ? 0.62 : 0.9) * (1 - this.capExplode * 0.14)
-      const targetCapScale = baseCapScale * capVis
+      const birthEase = smoothstep(0, 1, this.capBirth)
+      const targetCapScale = baseCapScale * (0.82 + 0.18 * birthEase)
       // Beyaz bölüme geçerken kapsül aniden pat diye küçülmez: yukarı süzülür, geriye eğilir ve erir!
       const exitLiftY = capExitEase * 2.15
       const exitDepthZ = -capExitEase * 1.4
+      if (capWasHidden) {
+        // İlk karede eski konumdan kayarak gelmesin: doğduğu yerde (yörüngenin içinde) belirsin
+        this.capPos.set(sideX, (isNarrow ? 1.05 : -0.02) + exitLiftY, 0.35 + exitDepthZ)
+        this.capScale = targetCapScale
+      }
       this.capPos.x = THREE.MathUtils.damp(this.capPos.x, sideX, 5.2, dt)
       this.capPos.y = THREE.MathUtils.damp(
         this.capPos.y,
@@ -544,7 +561,7 @@ export class OpticalGlassStage {
       this.capRot.x = THREE.MathUtils.damp(this.capRot.x, tRotX, 3.2, dt)
       this.capRot.z = THREE.MathUtils.damp(this.capRot.z, tRotZ, 3.2, dt)
 
-      this.capsuleRig.root.visible = this.capScale > 0.025
+      this.capsuleRig.root.visible = true
       if (this.capsuleRig.root.visible) {
         this.capsuleRig.root.position.copy(this.capPos)
         this.capsuleRig.root.rotation.copy(this.capRot)
@@ -564,6 +581,7 @@ export class OpticalGlassStage {
           releaseSpeed: profile.releaseSpeed,
           pointerLocal: this.tmpLocal,
           spinKick: Math.hypot(this.capVelX, this.capVelY),
+          assemble: this.capBirth,
         })
       }
     } else {
