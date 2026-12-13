@@ -53,6 +53,13 @@ class StudioSoundEngine {
     return this.ctx
   }
 
+  tune(index: number) {
+    if (!this.ctx) return
+    const tones = [[65.41,98,146.83,196],[55,110,164.81,246.94],[73.42,110,220,277.18]][index]
+    this.droneNodes.forEach((node, i) => node.frequency.setTargetAtTime(tones[i], this.ctx!.currentTime, 0.24))
+    this.playPulse(index + 2)
+  }
+
   toggle(): boolean {
     const ctx = this.ensureContext()
     if (!ctx || !this.masterGain) return false
