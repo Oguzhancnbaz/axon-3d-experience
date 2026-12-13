@@ -10,16 +10,12 @@ export interface NeuralCortexUpdateParams {
   focusMix: number
   morphToHalo: number
   stimulusRate: number
-  audioLevel: number
   motionScale: number
-  haloAccent: THREE.Color
-  haloSecondary: THREE.Color
   pixelRatio: number
 }
 
 export interface NeuralCortexRig {
   root: THREE.Group
-  triggerShockwave: (originLocal?: THREE.Vector3) => void
   update: (params: NeuralCortexUpdateParams) => void
   dispose: () => void
 }
@@ -34,11 +30,6 @@ function mulberry32(seed: number): () => number {
   }
 }
 
-/**
- * Yüksek çözünürlüklü 3D kortikal kıvrım (Gyri & Sulci) fonksiyonu:
- * Alan bükülmesi (domain warping) kullanarak insan beyninin kıvrımlı oluk ve
- * sırtlarını yüksek kontrastla şekillendirir; orta kısımda pamuksu bulanıklık yapmaz.
- */
 function corticalFold(x: number, y: number, z: number): number {
   const qx = x * 3.3 + Math.sin(y * 4.2 + z * 3.1) * 0.42
   const qy = y * 3.3 + Math.cos(z * 4.5 - x * 3.4) * 0.42
@@ -47,7 +38,6 @@ function corticalFold(x: number, y: number, z: number): number {
   const r1 = Math.sin(qx * 2.4 + Math.cos(qz * 1.9)) * Math.cos(qy * 2.2 - Math.sin(qx * 1.6))
   const r2 = Math.sin((qy + qz) * 3.4) * 0.42 + Math.cos((qx - qz) * 3.7) * 0.36
   const wave = (r1 * 0.62 + r2 * 0.38) * 0.5 + 0.5
-  // Keskin sırtlar (gyrus -> 1.0) ve derin karanlık oluklar (sulcus -> 0.0)
   const ridge = 1.0 - Math.abs(wave * 2.0 - 1.0)
   return Math.pow(Math.max(0, Math.min(1, ridge)), 1.35)
 }
@@ -62,29 +52,21 @@ function classifyRegion(x: number, y: number, z: number, isCerebellum: boolean):
 }
 
 /**
- * 20.000 Keskin Optik Nöron + 460 Yüzey-Saran Akson Fiberi + Lazer Odak Retikülü:
- * - %88 ultra-ince optik nokta nöronlar + %12 parlayan sinaptik kavşak düğümleri:
- *   ortada beyaz patlama yapmadan her kortikal kıvrımı (gyrus/sulcus) kristal keskinliğinde gösterir!
- * - Belirgin orta hat yarığı (sol/sağ yarımküre), Sylvian yarığı, temporal lob çıkıntısı,
- *   yatay çizgili serebellum ve zarif beyin sapı.
- * - Akson fiberleri iç boşluğu düz kesmez; korteks kubbesini organik biçimde sarar + korpus kallozum köprüsü kurar.
- * - Toplam yalnızca 5 draw call!
+ * Sessiz Lüks 20.000 Platin-Grafit Nöronlu 3D Anatomik Beyin + 440 Yüzey Akson Yolu:
+ * - Gökkuşağı neonları ve çocukça tıklama şok dalgaları tamamen kaldırıldı.
+ * - Heykelsi platin-gümüş ve derin antrasit korteks dokusu; yalnızca odaklanılan anatomik lob
+ *   ve zarif sinaptik iletim kıvılcımları tek imza vurgu renginde (#D2FF00) parlar.
+ * - Toplam yalnızca 4 draw call!
  */
 export function createNeuralCortexRig(): NeuralCortexRig {
   const root = new THREE.Group()
   const rand = mulberry32(20260419)
 
-  const REGION_COLORS = SITE_CONFIG.atlas.regions.map((r) => new THREE.Color(r.accentHex))
-  const REGION_SECONDARIES = SITE_CONFIG.atlas.regions.map((r) => new THREE.Color(r.secondaryHex))
-
-  // =========================================================================
-  // 1. 20.000 YÜKSEK ÇÖZÜNÜRLÜKLÜ ANATOMİK NÖRON + EĞİMLİ HALKA MORPH
-  // =========================================================================
   const COUNT = 20000
   const positions = new Float32Array(COUNT * 3)
   const haloPositions = new Float32Array(COUNT * 3)
   const regions = new Float32Array(COUNT)
-  const seeds = new Float32Array(COUNT * 3) // [phase, sizeScale, gyrusFactor]
+  const seeds = new Float32Array(COUNT * 3)
 
   const surfaceHubs: Array<{ pos: THREE.Vector3; region: number; hemi: number }> = []
   const tmp = new THREE.Vector3()
@@ -100,7 +82,6 @@ export function createNeuralCortexRig(): NeuralCortexRig {
     const roll = rand()
 
     if (roll < 0.78) {
-      // SOL & SAĞ SEREBRAL YARIMKÜRELER (Kortikal kıvrımlı keskin anatomik kabuk)
       hemi = rand() < 0.5 ? -1 : 1
       const u = rand() * Math.PI * 2
       const v = Math.acos(2 * rand() - 1)
@@ -108,27 +89,22 @@ export function createNeuralCortexRig(): NeuralCortexRig {
       let sy = Math.cos(v)
       let sz = Math.sin(v) * Math.sin(u)
 
-      // %88 net dış kortikal kabuk, %12 derin ak madde derinliği (bulanık pamuk merkezi yok!)
       const isShell = rand() < 0.88
       const shell = isShell ? 0.96 + rand() * 0.05 : 0.48 + rand() * 0.44
 
-      // Belirgin longitudinal orta hat yarığı (iki yarımküreyi net ayırır)
       const inward = sx * hemi < 0 ? Math.abs(sx) * 0.24 : Math.abs(sx)
       sx = hemi * (0.115 + inward * 0.92)
 
-      // Gerçekçi insan beyni oranları
       x = sx * 1.15 * shell
       y = sy * 1.02 * shell + 0.14
       z = sz * 1.56 * shell
 
-      // Frontal kutup zarifçe daralır ve öne yuvarlanır
       if (z > 0.32) {
         const ft = (z - 0.32) / 1.26
         x *= 1.0 - ft * 0.27
         y -= ft * ft * 0.16
       }
 
-      // Temporal lob dışbükey kanat çıkıntısı
       if (y < 0.1 && z > -0.52 && z < 0.62) {
         const tempBulge =
           Math.exp(-Math.pow((z - 0.04) * 1.6, 2)) * Math.max(0, 1 - Math.abs(y + 0.22) * 1.85)
@@ -136,7 +112,6 @@ export function createNeuralCortexRig(): NeuralCortexRig {
         y -= tempBulge * 0.14
       }
 
-      // Yumuşak orbital alt taban (keskin düz çizgi yok)
       if (y < -0.2 && z > 0.14) {
         const floorTarget = -0.3 + (z - 0.14) * 0.17
         if (y < floorTarget) {
@@ -144,23 +119,19 @@ export function createNeuralCortexRig(): NeuralCortexRig {
         }
       }
 
-      // Oksipital arka kutup konikleşmesi
       if (z < -0.68) {
         const ot = (-0.68 - z) / 0.9
         x *= 1.0 - ot * 0.24
         y += ot * 0.08
       }
 
-      // Derin Sylvian yarığı (temporal lobu frontal/parietalden ayıran imza anatomik oluk)
       const sylvian =
         Math.exp(-Math.pow((y + 0.05 - z * 0.3) * 6.8, 2)) * (z > -0.38 && z < 0.68 ? 1 : 0)
       x -= hemi * sylvian * 0.14
       y -= sylvian * 0.04
 
-      // Yüksek kontrastlı kortikal kıvrımlar (Gyri / Sulci)
       fold = corticalFold(x, y, z)
       if (isShell) {
-        // Derin oluklardaki (sulcus) noktaların bir kısmını sırtlara doğru hafifçe çek -> MRI netliği!
         const disp = (fold - 0.45) * 0.165
         tmp.set(x - hemi * 0.14, y - 0.1, z).normalize()
         x += tmp.x * disp
@@ -171,7 +142,6 @@ export function createNeuralCortexRig(): NeuralCortexRig {
         fold *= 0.45
       }
     } else if (roll < 0.915) {
-      // SEREBELLUM (Arka-alt iki loblu ince yatay folia çizgili beyincik)
       isCereb = true
       hemi = rand() < 0.5 ? -1 : 1
       const u = rand() * Math.PI * 2
@@ -188,7 +158,6 @@ export function createNeuralCortexRig(): NeuralCortexRig {
       fold = 0.32 + folia * 0.68
       z += (folia - 0.5) * 0.045
     } else if (roll < 0.975) {
-      // KORPUS KALLOZUM (İki yarımküre iç kemeri) & ZARİF BEYİN SAPI
       if (rand() < 0.42) {
         const t = (rand() - 0.5) * 2
         const a = t * 1.15
@@ -207,14 +176,13 @@ export function createNeuralCortexRig(): NeuralCortexRig {
         isCereb = h > 0.35
       }
     } else {
-      // İNCE BİYO-ELEKTRİK AURA KIVILCIMLARI
       const u = rand() * Math.PI * 2
       const v = Math.acos(2 * rand() - 1)
-      const rad = 1.9 + rand() * 0.78
+      const rad = 1.9 + rand() * 0.72
       x = Math.sin(v) * Math.cos(u) * rad * 1.05
       y = Math.cos(v) * rad * 0.82
       z = Math.sin(v) * Math.sin(u) * rad * 1.18
-      fold = 0.22
+      fold = 0.2
     }
 
     const reg = classifyRegion(x, y, z, isCereb)
@@ -224,20 +192,19 @@ export function createNeuralCortexRig(): NeuralCortexRig {
     positions[i3 + 2] = z
     regions[i] = reg
 
-    // %88 ultra-ince pinpoint nöronlar, %12 belirgin sinaptik kavşak düğümü
-    const isHubStar = rand() < 0.12
+    const isHubStar = rand() < 0.11
     seeds[i3] = rand() * Math.PI * 2
-    seeds[i3 + 1] = isHubStar ? 1.35 + rand() * 0.65 : 0.46 + rand() * 0.44
+    seeds[i3 + 1] = isHubStar ? 1.32 + rand() * 0.58 : 0.46 + rand() * 0.44
     seeds[i3 + 2] = fold
 
-    // Kapsül sahnesi için 22° eğimli zarif kozmik halka morph hedefi
+    // Kapsül sahnesi için zarif eğimli platin-volt yörünge halkası
     const arm = i % 3
     const hAngle = rand() * Math.PI * 2
-    const bandR = 1.65 + Math.pow(rand(), 0.95) * 1.45
+    const bandR = 1.68 + Math.pow(rand(), 0.95) * 1.42
     const spiralTwist = (arm / 3) * Math.PI * 2 + bandR * 0.55
     const rx = Math.cos(hAngle + spiralTwist) * bandR
     const rz = Math.sin(hAngle + spiralTwist) * bandR
-    const ry = (rand() - 0.5) * 0.2 + Math.sin(hAngle * 2.0) * 0.11
+    const ry = (rand() - 0.5) * 0.18 + Math.sin(hAngle * 2.0) * 0.1
     const tilt = 0.38
     haloPositions[i3] = rx
     haloPositions[i3 + 1] = ry * Math.cos(tilt) - rz * Math.sin(tilt)
@@ -265,16 +232,9 @@ export function createNeuralCortexRig(): NeuralCortexRig {
       uFocusMix: { value: 0 },
       uActiveRegion: { value: 0 },
       uStimulus: { value: 1.0 },
-      uAudio: { value: 0 },
       uMotion: { value: 1.0 },
       uPointer: { value: new THREE.Vector3(0, 0, 10) },
       uPointerActive: { value: 0 },
-      uShockOrigin: { value: new THREE.Vector3(0, 0.2, 0.8) },
-      uShockAge: { value: 99 },
-      uRegionColor: { value: REGION_COLORS[0].clone() },
-      uRegionSecondary: { value: REGION_SECONDARIES[0].clone() },
-      uHaloAccent: { value: new THREE.Color('#00E5FF') },
-      uHaloSecondary: { value: new THREE.Color('#FFB84D') },
     },
     vertexShader: /* glsl */ `
       attribute vec3 aHaloPos;
@@ -287,18 +247,14 @@ export function createNeuralCortexRig(): NeuralCortexRig {
       uniform float uFocusMix;
       uniform float uActiveRegion;
       uniform float uStimulus;
-      uniform float uAudio;
       uniform float uMotion;
       uniform vec3 uPointer;
       uniform float uPointerActive;
-      uniform vec3 uShockOrigin;
-      uniform float uShockAge;
 
-      varying float vHeat;
+      varying float vVolt;
       varying float vFocus;
       varying float vFold;
       varying float vMorph;
-      varying float vSpark;
       varying float vDepth;
       varying float vIsHub;
 
@@ -308,7 +264,7 @@ export function createNeuralCortexRig(): NeuralCortexRig {
         float fold = aSeed.z;
 
         float m = smoothstep(0.0, 1.0, uMorph);
-        float swirlAng = m * (1.0 - m) * 2.8 + m * uTime * 0.14 * uMotion;
+        float swirlAng = m * (1.0 - m) * 2.6 + m * uTime * 0.12 * uMotion;
         float cs = cos(swirlAng);
         float sn = sin(swirlAng);
 
@@ -316,69 +272,60 @@ export function createNeuralCortexRig(): NeuralCortexRig {
         hPos.xz = mat2(cs, -sn, sn, cs) * hPos.xz;
         vec3 pos = mix(position, hPos, m);
 
-        // Organik kortikal nefes
-        float breath = sin(uTime * 0.9 * uMotion + phase) * 0.013 * (1.0 + uAudio * 0.75);
+        // Sakin kortikal nefes ritmi
+        float breath = sin(uTime * 0.75 * uMotion + phase) * 0.011;
         vec3 nDir = normalize(pos + vec3(0.0001));
         pos += nDir * breath;
 
         float isTarget = 1.0 - step(0.4, abs(aRegion - uActiveRegion));
-        float focusWeight = mix(1.0, mix(0.22, 1.0, isTarget), uFocusMix * (1.0 - m));
+        float focusWeight = mix(1.0, mix(0.24, 1.0, isTarget), uFocusMix * (1.0 - m));
 
-        // Korteksten geçen biyo-elektrik aksiyon potansiyeli dalgası
-        float waveCoord = dot(pos, vec3(0.55, 0.35, 0.75)) * 2.5 - uTime * (1.55 * uStimulus) * uMotion;
-        float wave = pow(max(0.0, sin(waveCoord + phase * 0.35)), 7.0);
+        // Kontrollü, sessiz biyo-elektrik akış dalgası
+        float waveCoord = dot(pos, vec3(0.55, 0.35, 0.75)) * 2.4 - uTime * (1.35 * uStimulus) * uMotion;
+        float wave = pow(max(0.0, sin(waveCoord + phase * 0.35)), 8.0);
 
-        // 3D küresel sinaptik şok dalgası
-        float shockDist = length(pos - uShockOrigin);
-        float shockRadius = uShockAge * 3.5;
-        float shockRing = exp(-pow((shockDist - shockRadius) * 3.4, 2.0)) * exp(-uShockAge * 1.45);
-        pos += nDir * shockRing * 0.14 * (1.0 - m * 0.5);
-
-        // 3D imleç manyetik itme + girdap
+        // İmleç yaklaşınca çok zarif, seçkin fiziksel ayrılma (çocukça patlama yok)
         vec4 worldPos = modelMatrix * vec4(pos, 1.0);
         vec3 toPtr = worldPos.xyz - uPointer;
         float ptrDist = length(toPtr);
-        float ptrInfluence = smoothstep(1.25, 0.0, ptrDist) * uPointerActive;
-        if (ptrInfluence > 0.001) {
-          vec3 pushDir = normalize(toPtr + vec3(0.0001));
-          vec3 swirl = cross(vec3(0.0, 1.0, 0.0), pushDir);
-          worldPos.xyz += (pushDir * 0.2 + swirl * 0.12) * ptrInfluence;
+        float ptrGlow = smoothstep(1.1, 0.0, ptrDist) * uPointerActive;
+        if (ptrGlow > 0.001) {
+          worldPos.xyz += normalize(toPtr + vec3(0.0001)) * (0.09 * ptrGlow);
         }
 
-        worldPos.xyz += normalize(worldPos.xyz + vec3(0.0001)) * (isTarget * uFocusMix * 0.045 * (1.0 - m));
+        worldPos.xyz += normalize(worldPos.xyz + vec3(0.0001)) * (isTarget * uFocusMix * 0.04 * (1.0 - m));
 
         vec4 mvPos = viewMatrix * worldPos;
         gl_Position = projectionMatrix * mvPos;
 
         float dist = max(1.2, -mvPos.z);
-        float spark = clamp(wave * 0.8 + shockRing * 1.4 + ptrInfluence * 0.9 + uAudio * 0.35, 0.0, 1.5);
+        // Aktif lobda veya dalga/imleç temas anında #D2FF00 Volt parıltısı
+        float voltEnergy = clamp(
+          wave * 0.75 +
+          ptrGlow * 0.55 +
+          isTarget * uFocusMix * 0.78 * (1.0 - m),
+          0.0,
+          1.0
+        );
 
-        // Altın oran yüksek çözünürlüklü optik nöron boyutu: keskin gyri/sulci kabartısı, sıfır beyaz patlama
-        float baseSize = (9.4 + fold * 10.2) * sizeScale;
-        float boost = 1.0 + spark * 0.52 + isTarget * uFocusMix * 0.2;
-        float haloDamp = mix(1.0, 0.4, m);
-        gl_PointSize = clamp((baseSize * boost * haloDamp * uPixelRatio) / dist, 1.35, 19.5);
+        float baseSize = (9.0 + fold * 9.8) * sizeScale;
+        float boost = 1.0 + wave * 0.35 + isTarget * uFocusMix * 0.16;
+        float haloDamp = mix(1.0, 0.38, m);
+        gl_PointSize = clamp((baseSize * boost * haloDamp * uPixelRatio) / dist, 1.3, 18.0);
 
-        vHeat = clamp(wave * 0.68 + ptrInfluence * 0.85 + shockRing * 1.15 + uAudio * 0.3, 0.0, 1.0);
+        vVolt = voltEnergy;
         vFocus = focusWeight;
         vFold = fold;
         vMorph = m;
-        vSpark = spark;
         vDepth = smoothstep(8.4, 3.6, dist);
-        vIsHub = smoothstep(1.05, 1.45, sizeScale);
+        vIsHub = smoothstep(1.05, 1.42, sizeScale);
       }
     `,
     fragmentShader: /* glsl */ `
-      uniform vec3 uRegionColor;
-      uniform vec3 uRegionSecondary;
-      uniform vec3 uHaloAccent;
-      uniform vec3 uHaloSecondary;
-
-      varying float vHeat;
+      varying float vVolt;
       varying float vFocus;
       varying float vFold;
       varying float vMorph;
-      varying float vSpark;
       varying float vDepth;
       varying float vIsHub;
 
@@ -387,28 +334,25 @@ export function createNeuralCortexRig(): NeuralCortexRig {
         float d = length(uv);
         if (d > 0.5) discard;
 
-        // Ultra-keskin optik çekirdek + ince kontrollü hale (pamuksu beyaz yığılma yok!)
         float core = exp(-d * d * 34.0);
-        float halo = pow(max(0.0, 1.0 - d * 2.0), 3.4) * (0.36 + vIsHub * 0.34);
-        float shape = core * 0.88 + halo;
+        float halo = pow(max(0.0, 1.0 - d * 2.0), 3.4) * (0.34 + vIsHub * 0.3);
+        float shape = core * 0.9 + halo;
 
-        // Zengin 3D heykelsi derinlik: arka yüz & oluklar derin gece safiri, ön sırtlar (gyri) keskin vurgu
-        vec3 deepSapphire = vec3(0.06, 0.16, 0.44);
-        vec3 midCobalt = vec3(0.14, 0.44, 0.86);
-        vec3 baseCool = mix(deepSapphire, midCobalt, vDepth * 0.68 + vFold * 0.32);
+        // MONOKROM PLATİN-GRAFİT KORTEKS + TEK İMZA VURGU (#D2FF00 VOLT)
+        vec3 deepGraphite = vec3(0.20, 0.23, 0.26);
+        vec3 platinumRidge = vec3(0.84, 0.87, 0.89);
+        vec3 spotVolt = vec3(0.824, 1.0, 0.0); // #D2FF00
 
-        vec3 activePrimary = mix(uRegionColor, uHaloAccent, vMorph);
-        vec3 activeHot = mix(uRegionSecondary, uHaloSecondary, vMorph);
+        vec3 mono = mix(deepGraphite, platinumRidge, vDepth * 0.62 + vFold * 0.38);
+        // Sadece aktif lob ve ince sinaps kıvılcımları #D2FF00 alır; geri kalan saf platin-gümüş kalır!
+        float voltMix = vVolt * (0.28 + vFold * 0.52 + vIsHub * 0.2);
+        vec3 col = mix(mono, spotVolt, clamp(voltMix, 0.0, 0.92));
+        col = mix(col, vec3(0.97, 0.99, 0.96), core * (0.28 + vIsHub * 0.25) * (0.5 + vDepth * 0.5));
 
-        vec3 col = mix(baseCool, activePrimary, 0.25 + vFold * 0.65);
-        col = mix(col, activeHot, vHeat * 0.72 + vIsHub * 0.22);
-        // Yalnızca sinaptik kıvılcım ve düğüm çekirdekleri saf beyaza çıkar
-        col = mix(col, vec3(0.95, 0.99, 1.0), core * (0.22 + vSpark * 0.42 + vIsHub * 0.25) * (0.45 + vDepth * 0.55));
+        float alpha = shape * (0.22 + vFold * 0.58 + vIsHub * 0.14) * vFocus * (0.34 + vDepth * 0.66);
+        alpha *= mix(1.0, 0.22, vMorph);
 
-        float alpha = shape * (0.24 + vFold * 0.62 + vIsHub * 0.16) * vFocus * (0.36 + vDepth * 0.64);
-        alpha *= mix(1.0, 0.24, vMorph);
-
-        gl_FragColor = vec4(col * (0.94 + vSpark * 0.54), clamp(alpha, 0.0, 0.9));
+        gl_FragColor = vec4(col * (0.92 + vVolt * 0.35), clamp(alpha, 0.0, 0.88));
       }
     `,
   })
@@ -417,9 +361,7 @@ export function createNeuralCortexRig(): NeuralCortexRig {
   pointsMesh.frustumCulled = false
   root.add(pointsMesh)
 
-  // =========================================================================
-  // 2. 440 YÜZEY-SARAN BİYOLÜMİNESANS AKSON FİBERİ (İçten düz kesmez!)
-  // =========================================================================
+  // 440 Yüzey-Saran İnce Platin Akson Fiberi (#D2FF00 İletim Kıvılcımlı)
   const linePos: number[] = []
   const lineMeta: number[] = []
   const SEGMENTS_PER_FIBER = 14
@@ -437,7 +379,6 @@ export function createNeuralCortexRig(): NeuralCortexRig {
       const b = surfaceHubs[j]
       const sameHemi = a.hemi === b.hemi
       const d = a.pos.distanceTo(b.pos)
-      // Aynı yarımkürede kısa kortikal köprüler; karşı yarımküreye yalnızca korpus kallozum yakınında bağlan
       if ((sameHemi && d > 0.2 && d < 0.88) || (!sameHemi && d < 0.65 && Math.abs(a.pos.x) < 0.45)) {
         candidates.push({ idx: j, dist: d })
       }
@@ -449,7 +390,6 @@ export function createNeuralCortexRig(): NeuralCortexRig {
       const b = surfaceHubs[candidates[k].idx]
       const fSeed = rand() * 10.0
 
-      // Eğri orta noktası beyin yüzeyinin eğrilik yarıçapını koruyarak dışarı kavislenir
       pMid.copy(a.pos).add(b.pos).multiplyScalar(0.5)
       const avgRad = (a.pos.length() + b.pos.length()) * 0.5
       if (pMid.length() > 0.05) {
@@ -495,11 +435,7 @@ export function createNeuralCortexRig(): NeuralCortexRig {
       uFocusMix: { value: 0 },
       uActiveRegion: { value: 0 },
       uStimulus: { value: 1.0 },
-      uAudio: { value: 0 },
       uMotion: { value: 1.0 },
-      uShockAge: { value: 99 },
-      uRegionColor: { value: REGION_COLORS[0].clone() },
-      uRegionSecondary: { value: REGION_SECONDARIES[0].clone() },
     },
     vertexShader: /* glsl */ `
       attribute vec3 aMeta;
@@ -516,7 +452,7 @@ export function createNeuralCortexRig(): NeuralCortexRig {
         vSeed = aMeta.z;
 
         vec3 p = position * (1.0 + uMorph * 0.45);
-        p += normalize(p + vec3(0.0001)) * sin(uTime * 1.1 * uMotion + vSeed) * 0.008;
+        p += normalize(p + vec3(0.0001)) * sin(uTime * 0.9 * uMotion + vSeed) * 0.007;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
       }
     `,
@@ -526,11 +462,7 @@ export function createNeuralCortexRig(): NeuralCortexRig {
       uniform float uFocusMix;
       uniform float uActiveRegion;
       uniform float uStimulus;
-      uniform float uAudio;
       uniform float uMotion;
-      uniform float uShockAge;
-      uniform vec3 uRegionColor;
-      uniform vec3 uRegionSecondary;
 
       varying float vAlong;
       varying float vRegion;
@@ -540,21 +472,21 @@ export function createNeuralCortexRig(): NeuralCortexRig {
         float vis = 1.0 - smoothstep(0.0, 0.5, uMorph);
         if (vis < 0.01) discard;
 
-        float speed = (0.45 + fract(vSeed) * 0.42) * uStimulus * uMotion;
+        float speed = (0.38 + fract(vSeed) * 0.36) * uStimulus * uMotion;
         float head = fract(uTime * speed + vSeed * 0.37);
         float dPulse = abs(vAlong - head);
         dPulse = min(dPulse, 1.0 - dPulse);
-        float pulse = exp(-dPulse * dPulse * 115.0);
+        float pulse = exp(-dPulse * dPulse * 125.0);
 
         float isTarget = 1.0 - step(0.4, abs(vRegion - uActiveRegion));
-        float focus = mix(1.0, mix(0.16, 1.25, isTarget), uFocusMix);
-        float shockBoost = exp(-uShockAge * 1.8) * 0.7;
+        float focus = mix(1.0, mix(0.18, 1.25, isTarget), uFocusMix);
 
-        vec3 col = mix(vec3(0.11, 0.32, 0.72), uRegionColor, 0.42 + pulse * 0.58);
-        col = mix(col, uRegionSecondary * 1.3, pulse * 0.65);
+        vec3 silverLine = vec3(0.58, 0.62, 0.66);
+        vec3 spotVolt = vec3(0.824, 1.0, 0.0);
+        vec3 col = mix(silverLine, spotVolt, clamp(pulse * 0.85 + isTarget * uFocusMix * 0.45, 0.0, 1.0));
 
-        float alpha = (0.026 + pulse * (0.62 + uAudio * 0.35) + shockBoost * 0.22) * focus * vis;
-        gl_FragColor = vec4(col * (0.95 + pulse * 0.65), clamp(alpha, 0.0, 0.85));
+        float alpha = (0.024 + pulse * 0.52) * focus * vis;
+        gl_FragColor = vec4(col * (0.9 + pulse * 0.5), clamp(alpha, 0.0, 0.78));
       }
     `,
   })
@@ -562,23 +494,21 @@ export function createNeuralCortexRig(): NeuralCortexRig {
   const fiberLines = new THREE.LineSegments(fiberGeo, fiberMat)
   root.add(fiberLines)
 
-  // =========================================================================
-  // 3. AKTİF LOB OPTİK LAZER ODAK HALKASI
-  // =========================================================================
+  // Aktif Lob Lazer Odak Retikülü (#D2FF00)
   const beaconGroup = new THREE.Group()
-  const beaconGeo = new THREE.TorusGeometry(0.135, 0.004, 10, 56)
-  const beaconInnerGeo = new THREE.SphereGeometry(0.024, 16, 16)
+  const beaconGeo = new THREE.TorusGeometry(0.13, 0.0038, 10, 56)
+  const beaconInnerGeo = new THREE.SphereGeometry(0.022, 16, 16)
   const beaconMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color('#00E5FF'),
+    color: new THREE.Color('#D2FF00'),
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.75,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   })
   const beaconCoreMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color('#FFFFFF'),
+    color: new THREE.Color('#F4F5F2'),
     transparent: true,
-    opacity: 0.9,
+    opacity: 0.92,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   })
@@ -588,9 +518,7 @@ export function createNeuralCortexRig(): NeuralCortexRig {
   beaconGroup.add(beaconRing, beaconCore)
   root.add(beaconGroup)
 
-  // =========================================================================
-  // 4. KONTROLLÜ DERİN KORTEKS İÇ PARILTISI (Bulanıklık yapmadan 3D dolgunluk)
-  // =========================================================================
+  // Kontrollü İç Derinlik Gölgesi (monokrom dolgunluk)
   const innerGlowGeo = new THREE.IcosahedronGeometry(0.9, 2)
   const innerGlowMat = new THREE.ShaderMaterial({
     transparent: true,
@@ -598,8 +526,8 @@ export function createNeuralCortexRig(): NeuralCortexRig {
     blending: THREE.AdditiveBlending,
     side: THREE.BackSide,
     uniforms: {
-      uColor: { value: new THREE.Color('#00E5FF') },
-      uOpacity: { value: 0.09 },
+      uColor: { value: new THREE.Color('#9AA3AA') },
+      uOpacity: { value: 0.055 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vNorm;
@@ -617,7 +545,7 @@ export function createNeuralCortexRig(): NeuralCortexRig {
       varying vec3 vNorm;
       varying vec3 vView;
       void main() {
-        float rim = pow(clamp(dot(vNorm, vView), 0.0, 1.0), 2.2);
+        float rim = pow(clamp(dot(vNorm, vView), 0.0, 1.0), 2.4);
         gl_FragColor = vec4(uColor, rim * uOpacity);
       }
     `,
@@ -626,67 +554,14 @@ export function createNeuralCortexRig(): NeuralCortexRig {
   innerGlowMesh.scale.set(1.08, 0.85, 1.32)
   root.add(innerGlowMesh)
 
-  // =========================================================================
-  // 5. KESKİN LAZER FRESNEL ŞOK HALKASI (1 Draw Call)
-  // =========================================================================
-  const shockShellGeo = new THREE.IcosahedronGeometry(1, 3)
-  const shockShellMat = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    uniforms: {
-      uColor: { value: new THREE.Color('#00E5FF') },
-      uOpacity: { value: 0 },
-    },
-    vertexShader: /* glsl */ `
-      varying vec3 vNorm;
-      varying vec3 vView;
-      void main() {
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        vNorm = normalize(normalMatrix * normal);
-        vView = normalize(-mv.xyz);
-        gl_Position = projectionMatrix * mv;
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform vec3 uColor;
-      uniform float uOpacity;
-      varying vec3 vNorm;
-      varying vec3 vView;
-      void main() {
-        float fresnel = pow(1.0 - abs(dot(vNorm, vView)), 6.2);
-        gl_FragColor = vec4(uColor * 1.4, fresnel * uOpacity);
-      }
-    `,
-  })
-  const shockShellMesh = new THREE.Mesh(shockShellGeo, shockShellMat)
-  shockShellMesh.visible = false
-  root.add(shockShellMesh)
-
-  const curColor = REGION_COLORS[0].clone()
-  const curSecondary = REGION_SECONDARIES[0].clone()
   const curBeaconPos = new THREE.Vector3(...SITE_CONFIG.atlas.regions[0].focusCenter)
   const targetBeaconPos = new THREE.Vector3()
-  let shockAge = 99
-
-  const triggerShockwave = (originLocal?: THREE.Vector3) => {
-    shockAge = 0
-    if (originLocal) {
-      pointsMat.uniforms.uShockOrigin.value.copy(originLocal)
-    } else {
-      pointsMat.uniforms.uShockOrigin.value.copy(curBeaconPos)
-    }
-  }
 
   const update = (p: NeuralCortexUpdateParams) => {
     const dt = Math.min(0.05, Math.max(0.001, p.dt))
     const k = 1 - Math.exp(-5.5 * dt)
 
     const regIdx = Math.max(0, Math.min(SITE_CONFIG.atlas.regions.length - 1, Math.round(p.activeRegion)))
-    curColor.lerp(REGION_COLORS[regIdx], k)
-    curSecondary.lerp(REGION_SECONDARIES[regIdx], k)
-
-    if (shockAge < 12) shockAge += dt
 
     const uP = pointsMat.uniforms
     uP.uTime.value = p.timeSec
@@ -695,15 +570,9 @@ export function createNeuralCortexRig(): NeuralCortexRig {
     uP.uFocusMix.value = p.focusMix
     uP.uActiveRegion.value = regIdx
     uP.uStimulus.value = p.stimulusRate
-    uP.uAudio.value = p.audioLevel
     uP.uMotion.value = p.motionScale
     uP.uPointer.value.copy(p.pointerWorld)
     uP.uPointerActive.value = p.pointerActive
-    uP.uShockAge.value = shockAge
-    uP.uRegionColor.value.copy(curColor)
-    uP.uRegionSecondary.value.copy(curSecondary)
-    uP.uHaloAccent.value.copy(p.haloAccent)
-    uP.uHaloSecondary.value.copy(p.haloSecondary)
 
     const uF = fiberMat.uniforms
     uF.uTime.value = p.timeSec
@@ -711,11 +580,7 @@ export function createNeuralCortexRig(): NeuralCortexRig {
     uF.uFocusMix.value = p.focusMix
     uF.uActiveRegion.value = regIdx
     uF.uStimulus.value = p.stimulusRate
-    uF.uAudio.value = p.audioLevel
     uF.uMotion.value = p.motionScale
-    uF.uShockAge.value = shockAge
-    uF.uRegionColor.value.copy(curColor)
-    uF.uRegionSecondary.value.copy(curSecondary)
 
     const fc = SITE_CONFIG.atlas.regions[regIdx].focusCenter
     targetBeaconPos.set(fc[0], fc[1], fc[2])
@@ -725,21 +590,16 @@ export function createNeuralCortexRig(): NeuralCortexRig {
     const beaconVis = p.focusMix * (1 - Math.min(1, p.morphToHalo * 2.5))
     beaconGroup.visible = beaconVis > 0.03
     if (beaconGroup.visible) {
-      const pulse = 1 + Math.sin(p.timeSec * 3.2 * p.stimulusRate) * 0.12
+      const pulse = 1 + Math.sin(p.timeSec * 2.4 * p.stimulusRate) * 0.08
       beaconRing.scale.setScalar(pulse)
-      beaconRing.rotation.z = p.timeSec * 0.9
-      beaconRing.rotation.x = Math.sin(p.timeSec * 0.6) * 0.4
-      beaconMat.color.copy(curColor)
-      beaconMat.opacity = beaconVis * 0.68
+      beaconRing.rotation.z = p.timeSec * 0.6
+      beaconRing.rotation.x = Math.sin(p.timeSec * 0.45) * 0.35
+      beaconMat.opacity = beaconVis * 0.72
       beaconCoreMat.opacity = beaconVis * 0.9
     }
 
-    innerGlowMat.uniforms.uColor.value.copy(curColor)
-    innerGlowMat.uniforms.uOpacity.value = (0.085 + p.audioLevel * 0.06) * (1 - p.morphToHalo * 0.85)
+    innerGlowMat.uniforms.uOpacity.value = 0.055 * (1 - p.morphToHalo * 0.85)
     innerGlowMesh.visible = p.morphToHalo < 0.92
-
-    // Tıklama şok dalgası artık doğrudan 20.000 nöronun ve aksonların kendi içinden yayılır (yapay baloncuk kabuğu yok)
-    shockShellMesh.visible = false
   }
 
   const dispose = () => {
@@ -753,9 +613,7 @@ export function createNeuralCortexRig(): NeuralCortexRig {
     beaconCoreMat.dispose()
     innerGlowGeo.dispose()
     innerGlowMat.dispose()
-    shockShellGeo.dispose()
-    shockShellMat.dispose()
   }
 
-  return { root, triggerShockwave, update, dispose }
+  return { root, update, dispose }
 }

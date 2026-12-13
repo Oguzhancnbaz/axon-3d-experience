@@ -5,7 +5,6 @@ import type { CortexStageState, ProjectedHotspot } from '../scene/OpticalGlassSt
 
 export interface OpticalStageHandle {
   orbitBrain: (deltaX: number, deltaY: number) => void
-  fireBrainShockAtNdc: (ndcX?: number, ndcY?: number) => void
   flingCapsule: (deltaX: number, deltaY: number) => void
 }
 
@@ -15,11 +14,6 @@ interface OpticalStageCanvasProps {
   onHotspots?: (pins: ReadonlyArray<ProjectedHotspot>) => void
 }
 
-/**
- * %100 Saf Kod, Sıfır Statik Görsel WebGL2 3D Tuvali:
- * 18.000 GPU GLSL Anatomik Beyin + 380 Akson Fiberi + 3D Anodize Titanyum & Cam Kapsül.
- * Tüm kareler yalnızca Tempus v1 tek RAF döngüsünden çizilir (AGENTS.md).
- */
 export const OpticalStageCanvas = forwardRef<OpticalStageHandle, OpticalStageCanvasProps>(
   function OpticalStageCanvas({ stateRef, onReady, onHotspots }, ref) {
     const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -38,9 +32,6 @@ export const OpticalStageCanvas = forwardRef<OpticalStageHandle, OpticalStageCan
     useImperativeHandle(ref, () => ({
       orbitBrain(deltaX, deltaY) {
         stageRef.current?.orbitBrain(deltaX, deltaY)
-      },
-      fireBrainShockAtNdc(ndcX, ndcY) {
-        stageRef.current?.fireBrainShockAtNdc(ndcX, ndcY)
       },
       flingCapsule(deltaX, deltaY) {
         stageRef.current?.flingCapsule(deltaX, deltaY)
@@ -73,7 +64,6 @@ export const OpticalStageCanvas = forwardRef<OpticalStageHandle, OpticalStageCan
         stage.dispose()
         stageRef.current = null
       }
-      // Tek mount/unmount yaşam döngüsü
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
 

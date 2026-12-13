@@ -1,40 +1,32 @@
 {
-  "project": "AXON-01 — Active Theory × Buy a Neuron × Lusion 3D Neural Experience",
+  "project": "AXON-01 — Quiet Luxury 3D Neural Architecture (OFF+BRAND × Buy a Neuron × Lusion)",
   "methodology": "design-dna (3-Dimension System / Style / Visual Effects)",
   "design_system": {
     "color_palette": {
-      "void_obsidian": "#05060A",
-      "studio_bone_contrast": "#ECEAE4",
-      "foreground_dark": "#F5F7FA",
-      "foreground_light": "#111318",
-      "primary_cyan": "#00E5FF",
-      "synaptic_amber": "#FFB84D",
-      "cortical_cobalt": "#2F6BFF",
-      "limbic_violet": "#A78BFA"
+      "carbon_matte": "#0E1012",
+      "gallery_paper": "#F2F1EC",
+      "platinum_fg": "#F4F5F2",
+      "carbon_ink": "#111214",
+      "spot_volt": "#D2FF00",
+      "graphite_muted": "#8A9096"
     },
     "typography": {
-      "display": "Plus Jakarta Sans (tight -0.045em tracking, monumental scale)",
-      "mono_hud": "JetBrains Mono ([[ 001 ]] index tags, live Hz telemetry, tabular-nums)"
-    },
-    "grid": {
-      "max_width": "1380px",
-      "columns": 12,
-      "rhythm": "Full-bleed pitch-obsidian WebGL stage with architectural hairline HUD"
+      "display": "Plus Jakarta Sans (-0.045em tight grotesque)",
+      "mono_hud": "JetBrains Mono (001 / index tags, live Hz telemetry, tabular-nums)"
     }
   },
   "design_style": {
-    "archetype": "Active Theory Hydra WebGL × Buy a Neuron Spatial Atlas × Lusion Editorial Contrast",
+    "archetype": "Lando Norris (OFF+BRAND) Editorial Luxury × Buy a Neuron Spatial Atlas",
     "principles": [
-      "Zero static PNG/JPG backgrounds — 100% real-time procedural GPU shaders",
-      "Pitch-obsidian stage with selective Lusion warm-bone contrast interlude",
-      "Direct 3D manipulation: 360° brain orbit, click shockwave, capsule fling",
-      "Strict draw call discipline (~17 draw calls, <= 100 budget)"
+      "Monochrome carbon & warm paper world punctuated by ONE single spot color (#D2FF00)",
+      "Zero audio chrome, zero click ripples, zero rainbow chromatic gimmicks",
+      "Living neuro-topographic elevation contour shader across dark & light sections",
+      "Sculpted platinum 20,000-neuron 3D anatomical brain with selective #D2FF00 lobe focus"
     ]
   },
   "visual_effects": {
-    "brain_engine": "18,000 custom GLSL cortical neurons (gyri/sulci sculpted twin hemispheres, cerebellum, brainstem) + 380 traveling-pulse axon fibers",
-    "morph_choreography": "GPU swirl morph from 18,000 anatomical brain neurons into 3D orbital halo framing the machined CNC titanium & optical glass capsule",
-    "post_processing": "EffectComposer (HalfFloatType, 4x MSAA): adaptive HDR Mipmap Bloom, velocity/shock/FFT Chromatic Aberration, 2.8% SOFT_LIGHT film grain, ACES Filmic",
-    "audio_fft": "Web Audio AnalyserNode (fftSize=128) driving live shader breathing, bloom intensity, and SVG EEG oscilloscope"
+    "brain_engine": "20,000 high-definition optical neurons + 440 surface-hugging axon pathways in platinum-graphite with selective #D2FF00 volt activation",
+    "background": "Real-time GPU neuro-topographic elevation contours + focal depth light following the 3D subject",
+    "post_processing": "EffectComposer (HalfFloatType, 4x MSAA): surgical optical Bloom + 1.8% fine editorial grain + ACES Filmic (zero chromatic distortion)"
   }
 }

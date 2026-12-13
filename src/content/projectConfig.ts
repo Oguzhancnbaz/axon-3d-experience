@@ -1,9 +1,8 @@
 /**
  * MERKEZİ YARIŞMA & İÇERİK KONFİGÜRASYONU
- * Active Theory × Buy a Neuron × Lusion Hibrit 3D Nöro-Mimari
- * --------------------------------------------------------------------
- * Yarışma konusu değiştiğinde yalnızca bu dosyayı güncelleyerek tüm
- * 5 bölgeli 3D beyin atlasını, kapsül profillerini ve metinleri uyarlayabilirsin.
+ * OFF+BRAND (landonorris.com) × Buy a Neuron × Lusion Sessiz Lüks Nöro-Mimari
+ * -------------------------------------------------------------------------
+ * Tek monokrom karbon (#0E1012) + sıcak kağıt (#F2F1EC) + tek imza vurgu (#D2FF00) sistemi.
  */
 
 export interface BrainRegionInfo {
@@ -14,15 +13,11 @@ export interface BrainRegionInfo {
   lobeTag: string
   frequencyHz: number
   bandLabel: string
-  accentHex: string
-  secondaryHex: string
   summary: string
   metrics: Array<{ label: string; value: string }>
-  /** 3D beyin uzayında kameranın odaklanacağı yörünge açısı (radyan) ve mesafe */
   cameraYaw: number
   cameraPitch: number
   cameraDist: number
-  /** 3D beyin koordinatlarında bölge çekirdek merkezi */
   focusCenter: [number, number, number]
 }
 
@@ -31,8 +26,6 @@ export interface CapsuleProfile {
   code: string
   label: string
   band: string
-  accentHex: string
-  secondaryHex: string
   releaseSpeed: number
   dosageDensity: number
   note: string
@@ -61,7 +54,7 @@ export interface ArchitectureRow {
 export const SITE_CONFIG = {
   brand: {
     name: 'AXON',
-    systemCode: 'AXON-01 // CORTEX ENGINE',
+    systemCode: 'AXON-01',
     tagline: 'Nöroplastisite & Moleküler Sinaps Mimarisi',
     qrUrl: '',
     qrCaption: 'Deneyimi mobilde aç',
@@ -75,19 +68,19 @@ export const SITE_CONFIG = {
   ],
 
   hero: {
-    indexTag: '[[ 001 ]] · NÖROPLASTİSİTE MİMARİSİ · AXON-01',
+    indexTag: '001 / NÖROPLASTİSİTE MİMARİSİ · AXON-01',
     lines: ['ZİHNİN', 'YENİDEN', 'HARİTASI.'],
-    lead: 'Sinaptik yoğunluğu ve kortikal odaklanmayı gerçek zamanlı yeniden kuran yeni nesil nöro-mimari. Keşfetmek için 3D beyni döndür veya herhangi bir loba tıkla.',
+    lead: 'Sinaptik yoğunluğu ve kortikal odaklanmayı milisaniye hassasiyetinde yeniden yapılandıran nöro-mimari. İncelemek için 3D beyni döndür veya lob seç.',
     primaryCta: 'Nöral Atlası Aç',
-    secondaryCta: 'Darbe Ateşle',
-    bottomLeft: 'SÜRÜKLE: 360° YÖRÜNGE · TIKLA: SİNAPTİK ŞOK DALGASI',
+    secondaryCta: 'Kapsül Mimarisi',
+    bottomLeft: 'SÜRÜKLE: 360° İNCELEME · 1–5: BÖLGE GEÇİŞİ',
     bottomRight: 'KAYDIRARAK KEŞFET ↓',
   },
 
   atlas: {
-    indexTag: '[[ 002 ]] · İNTERAKTİF 3D BEYİN ATLASI',
-    title: 'BEŞ BÖLGE, TEK AĞ.',
-    hint: 'Bir bölge seçerek kamerayı doğrudan o loba kilitle, uyarım frekansını artır ve 18.000 nöronun anlık tepkisini izle.',
+    indexTag: '002 / İNTERAKTİF 3D BEYİN ATLASI',
+    title: 'BEŞ BÖLGE, TEK SİSTEM.',
+    hint: 'Bir bölge seçerek 3D kamerayı doğrudan o loba kilitle, uyarım hızını kalibre et ve sinaptik akışı incele.',
     regions: [
       {
         id: 0,
@@ -96,20 +89,18 @@ export const SITE_CONFIG = {
         name: 'Prefrontal Korteks',
         lobeTag: 'ÖN LOB · YÜRÜTÜCÜ ODAK',
         frequencyHz: 40,
-        bandLabel: '40 Hz GAMMA',
-        accentHex: '#00E5FF',
-        secondaryHex: '#63A4FF',
+        bandLabel: '40 HZ GAMMA',
         summary:
-          'Karar alma, derin odak ve çalışma belleğinin komuta merkezi. Yüksek frekanslı gamma senkronizasyonu kortikal gürültüyü bastırarak kesintisiz dikkat penceresi açar.',
+          'Karar alma, derin odak ve çalışma belleğinin komuta merkezi. Yüksek frekanslı gamma senkronizasyonu kortikal gürültüyü süzerek kesintisiz dikkat penceresi açar.',
         metrics: [
           { label: 'İLETİM GECİKMESİ', value: '3.2 ms' },
           { label: 'GAMMA SENKRON', value: '%96.4' },
           { label: 'AKTİF SİNAPS', value: '4.8K' },
         ],
-        cameraYaw: 0.58,
+        cameraYaw: 0.56,
         cameraPitch: 0.14,
         cameraDist: 5.5,
-        focusCenter: [0.0, 0.28, 1.15],
+        focusCenter: [0.0, 0.28, 1.14],
       },
       {
         id: 1,
@@ -118,9 +109,7 @@ export const SITE_CONFIG = {
         name: 'Hipokampus & Derin Bellek',
         lobeTag: 'MEDİAL TEMPORAL · KODLAMA',
         frequencyHz: 8,
-        bandLabel: '8 Hz THETA',
-        accentHex: '#FFB84D',
-        secondaryHex: '#FF7A45',
+        bandLabel: '8 HZ THETA',
         summary:
           'Kısa süreli veriyi kalıcı sinaptik köprülere dönüştüren nöroplastisite çekirdeği. BDNF ekspresyonu ve ritmik theta dalgaları yeni dendritik dallanmayı hızlandırır.',
         metrics: [
@@ -130,7 +119,7 @@ export const SITE_CONFIG = {
         ],
         cameraYaw: -0.92,
         cameraPitch: -0.06,
-        cameraDist: 5.2,
+        cameraDist: 5.25,
         focusCenter: [0.68, -0.18, 0.12],
       },
       {
@@ -140,15 +129,13 @@ export const SITE_CONFIG = {
         name: 'Parietal & Motor Korteks',
         lobeTag: 'ÜST KORTEKS · MEKANSAL AKIŞ',
         frequencyHz: 20,
-        bandLabel: '20 Hz BETA',
-        accentHex: '#4CE8B8',
-        secondaryHex: '#00C2FF',
+        bandLabel: '20 HZ BETA',
         summary:
           'Duyusal entegrasyon, çoklu görev koordinasyonu ve hızla değişen uyaranlara refleksif adaptasyon. İki yarımküre arasındaki korpus kallozum trafiğini dengeler.',
         metrics: [
           { label: 'ÇAPRAZ İLETİM', value: '120 m/s' },
           { label: 'AKIŞ TUTARLILIĞI', value: '%94.1' },
-          { label: 'AKSON YOLU', value: '380+' },
+          { label: 'AKSON YOLU', value: '440+' },
         ],
         cameraYaw: 0.15,
         cameraPitch: 0.62,
@@ -162,11 +149,9 @@ export const SITE_CONFIG = {
         name: 'Limbik & Duygusal Denge',
         lobeTag: 'AMİGDALA HATTI · STRES FİLTRESİ',
         frequencyHz: 10,
-        bandLabel: '10 Hz ALPHA',
-        accentHex: '#A78BFA',
-        secondaryHex: '#38BDF8',
+        bandLabel: '10 HZ ALPHA',
         summary:
-          'Baskı ve zaman kısıtı altında aşırı kortizol ateşlenmesini sönümleyen denge devresi. Zihni yüksek uyarılma ile sakin berraklık arasındaki ideal eşikte tutar.',
+          'Yüksek baskı ve zaman kısıtı altında aşırı kortizol ateşlenmesini sönümleyen denge devresi. Zihni yüksek performans ile sakin berraklık arasındaki ideal eşikte tutar.',
         metrics: [
           { label: 'GÜRÜLTÜ FİLTRESİ', value: '-38 dB' },
           { label: 'ALPHA DENGESİ', value: '%91.8' },
@@ -184,9 +169,7 @@ export const SITE_CONFIG = {
         name: 'Serebellum & Oksipital',
         lobeTag: 'ARKA LOB · GÖRSEL ZAMANLAMA',
         frequencyHz: 14,
-        bandLabel: '14 Hz SMR',
-        accentHex: '#38BDF8',
-        secondaryHex: '#FFB84D',
+        bandLabel: '14 HZ SMR',
         summary:
           'Milisaniye hassasiyetinde görsel-uzamsal işleme ve bilişsel ritim senkronizasyonu. Uzun oturumlarda mental yorgunluğu geciktiren otonom dengeleyici.',
         metrics: [
@@ -203,42 +186,36 @@ export const SITE_CONFIG = {
   },
 
   capsule: {
-    indexTag: '[[ 003 ]] · MOLEKÜLER TAŞIYICI · AXON-01',
+    indexTag: '003 / MOLEKÜLER TAŞIYICI · AXON-01',
     title: 'HASSASİYETLE MÜHÜRLENMİŞ.',
-    lead: 'Sinaptik haritadan moleküler tasarıma. Anodize titanyum ve optik cam kubbe içinde askıda korunan 140 aktif mikro-küre, kaydırdıkça üç katmana ayrılır.',
+    lead: 'Sinaptik haritadan endüstriyel tasarıma. CNC anodize karbon-titanyum ve borosilikat optik cam kubbe içinde askıda korunan 140 aktif mikro-küre, kaydırdıkça üç katmana ayrılır.',
     profiles: [
       {
         id: 'gamma',
         code: 'G-40',
         label: '40 Hz Gamma · Odak',
         band: '40 Hz',
-        accentHex: '#00E5FF',
-        secondaryHex: '#2F6BFF',
         releaseSpeed: 1.25,
         dosageDensity: 1.15,
-        note: 'Yüksek yoğunluklu odak ve anlık yürütücü berraklık fazı.',
+        note: 'Yüksek yoğunluklu odak ve yürütücü berraklık fazı.',
       },
       {
         id: 'theta',
         code: 'T-08',
         label: '8 Hz Theta · Hafıza',
         band: '8 Hz',
-        accentHex: '#FFB84D',
-        secondaryHex: '#FF7A45',
         releaseSpeed: 0.9,
         dosageDensity: 1.0,
-        note: 'Hipokampal kodlama ve uzun süreli dendritik plastisite fazı.',
+        note: 'Hipokampal kodlama ve dendritik plastisite fazı.',
       },
       {
         id: 'delta',
         code: 'D-02',
         label: '2 Hz Delta · Onarım',
         band: '2 Hz',
-        accentHex: '#A78BFA',
-        secondaryHex: '#38BDF8',
         releaseSpeed: 0.62,
         dosageDensity: 0.85,
-        note: 'Kortikal dinlenme, sinaptik temizlik ve gece yenilenme fazı.',
+        note: 'Kortikal dinlenme ve gece yenilenme fazı.',
       },
     ] satisfies CapsuleProfile[],
     beats: [
@@ -250,9 +227,9 @@ export const SITE_CONFIG = {
         subtitle: 'Sıfır oksidasyon, üç fazlı koruma.',
         body: 'Sıradan toz kapsüllerin aksine aktif nöro-bileşenler, şeffaf borosilikat kubbe içinde oksijenle temas etmeden üç yoğunluk katmanında askıda kalır.',
         points: [
-          'Buz-siyan faz · 18 dakikada zihinsel berraklık eşiği',
-          'Kehribar-altın faz · BDNF ve sinaptik köprü desteği',
-          'Platin faz · 6 saat boyunca dalgalanmasız odak platosu',
+          'Hızlı faz · 18 dakikada zihinsel berraklık eşiği',
+          'Plastisite fazı · BDNF ve sinaptik köprü desteği',
+          'Plato fazı · 6 saat boyunca dalgalanmasız odak dengesi',
         ],
         metricLabel: 'BİYOYARARLANIM',
         metricValue: '%94.2',
@@ -262,7 +239,7 @@ export const SITE_CONFIG = {
         align: 'right',
         pose: 'PATLATILMIŞ CAD · ÇİFT SARMAL',
         title: 'HAVADA AYRILAN ÜÇ KATMAN',
-        subtitle: 'Kapsülü tutup çevir, iç çekirdeği savur.',
+        subtitle: 'Kapsülü tutup çevirerek iç mimariyi incele.',
         body: 'Üst optik cam kubbe ilk odak dalgasını serbest bırakırken, CNC işlenmiş anodize titanyum mühür çift sarmal iç taşıyıcıyı ikinci faza saklar.',
         points: [
           'Kafein çarpıntısı veya ani enerji çöküşü oluşturmaz',
@@ -291,9 +268,9 @@ export const SITE_CONFIG = {
   },
 
   manifesto: {
-    indexTag: '[[ 004 ]] · SİSTEM MİMARİSİ & BİLİMSEL ZEMİN',
+    indexTag: '004 / SİSTEM MİMARİSİ & BİLİMSEL ZEMİN',
     headline: 'KODLA ÇİZİLEN SİNAPSLAR. ÖLÇÜLEBİLİR BERRAKLIK.',
-    lead: 'Gürültülü arayüzler yerine doğrudan insan zihninin mimarisine odaklanan dört mühendislik ilkesi.',
+    lead: 'Gürültülü efektler yerine doğrudan insan zihninin mimarisine odaklanan dört mühendislik ilkesi.',
     rows: [
       {
         code: '01',
@@ -331,13 +308,13 @@ export const SITE_CONFIG = {
   },
 
   finale: {
-    indexTag: '[[ 005 ]] · LANSMAN & MOBİL DENEYİM',
+    indexTag: '005 / LANSMAN & MOBİL DENEYİM',
     lines: ['ZİHNİNİ', 'YENİDEN', 'BAŞLAT.'],
-    lead: 'Telefon kameranla QR kodu tarayarak etkileşimli 3D nöral atlası mobilde aç veya başa dönüp tüm korteksi yeniden keşfet.',
+    lead: 'Telefon kameranla QR kodu tarayarak etkileşimli 3D nöral atlası mobilde aç veya başa dönüp tüm korteksi yeniden incele.',
     primaryCta: 'Kortekse Dön ↑',
     copyCta: 'Bağlantıyı Kopyala',
     copiedLabel: 'Kopyalandı ✓',
     footerLeft: 'AXON-01 · NÖROPLASTİSİTE MİMARİSİ',
-    footerRight: '2026 // LIVE WEBGL2',
+    footerRight: '2026 // DESIGNED IN CODE',
   },
 } as const
