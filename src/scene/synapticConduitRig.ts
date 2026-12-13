@@ -40,25 +40,26 @@ export interface SynapticConduitRig {
 export function createSynapticConduitRig(): SynapticConduitRig {
   const root = new THREE.Group()
 
-  // Sol üst marj -> sağ atriyum S-eğrisi -> keskin kıvrım olmadan yumuşakça beyin sapına (1.05, -0.38) bağlanan akson yolu
+  // Mimari sağ galeri ve üst negatif alan yörüngesi: sol metinlerin veya koyu simülatör kartının
+  // arkasında saklanmaz; sağdaki 3D mürekkep vitrinini zarif bir botanik cam kemer gibi sarıp Finale'ye akar!
   const controlPoints = [
-    new THREE.Vector3(-3.65, 1.08, 0.16),
-    new THREE.Vector3(-2.52, 0.62, 0.3),
-    new THREE.Vector3(-1.25, 1.22, -0.14),
-    new THREE.Vector3(0.55, 1.36, 0.16),
-    new THREE.Vector3(1.94, 0.94, 0.3),
-    new THREE.Vector3(2.14, 0.24, 0.1),
-    new THREE.Vector3(1.26, -0.38, -0.12),
-    new THREE.Vector3(1.48, -0.78, 0.08),
-    new THREE.Vector3(1.12, -0.68, 0.02),
-    new THREE.Vector3(1.05, -0.36, 0.0),
+    new THREE.Vector3(2.85, 1.85, -0.15),
+    new THREE.Vector3(1.55, 1.52, 0.14),
+    new THREE.Vector3(0.42, 1.24, 0.24),
+    new THREE.Vector3(1.42, 0.88, -0.18),
+    new THREE.Vector3(2.42, 0.36, 0.22),
+    new THREE.Vector3(2.26, -0.34, 0.16),
+    new THREE.Vector3(1.34, -0.78, -0.16),
+    new THREE.Vector3(1.62, -1.04, 0.12),
+    new THREE.Vector3(1.22, -0.74, 0.04),
+    new THREE.Vector3(1.08, -0.36, 0.0),
   ]
 
   const curve = new THREE.CatmullRomCurve3(controlPoints, false, 'catmullrom', 0.5)
 
-  const TUBULAR_SEGS = 360
-  const RADIAL_SEGS = 22
-  const RADIUS = 0.054
+  const TUBULAR_SEGS = 240
+  const RADIAL_SEGS = 16
+  const RADIUS = 0.048
 
   const buildAttributedTube = (radius: number) => {
     const geo = new THREE.TubeGeometry(curve, TUBULAR_SEGS, radius, RADIAL_SEGS, false)
@@ -183,7 +184,7 @@ export function createSynapticConduitRig(): SynapticConduitRig {
       uTail: { value: 0 },
       uVisibility: { value: 0 },
       uDarkBlend: { value: 0 },
-      uAccent: { value: new THREE.Color('#D2FF00') },
+      uAccent: { value: new THREE.Color('#89B8A0') },
       uMotion: { value: 1 },
     },
     vertexShader: sharedCapVertexGlsl,
@@ -210,46 +211,44 @@ export function createSynapticConduitRig(): SynapticConduitRig {
         float fresnel = pow(1.0 - ndv, 2.4);
         float along = clamp(vProgress, 0.0, 1.0);
 
-        // 1) Galeri kağıdı (#F2F1EC) görünümü: zeytin-volt & botanik zümrüt, kuyrukta beynin #D2FF00 voltuna ısınır!
-        vec3 bioDeep = vec3(0.09, 0.22, 0.09);
-        vec3 bioOliveVolt = vec3(0.32, 0.54, 0.06);
-        vec3 bioSage = vec3(0.16, 0.42, 0.18);
-        vec3 brainVoltWarm = vec3(0.46, 0.72, 0.06);
+        // 1) Klinik arşiv kağıdı (#F4F2EC) görünümü: botanik çam ve adaçayı cam optiği
+        vec3 bioDeep = vec3(0.08, 0.21, 0.16);
+        vec3 bioSageCore = vec3(0.20, 0.44, 0.34);
+        vec3 bioEucalyptus = vec3(0.32, 0.56, 0.45);
+        vec3 brainSageWarm = vec3(0.45, 0.68, 0.57);
 
-        vec3 lightBody = mix(bioOliveVolt, mix(bioSage, bioDeep, 0.35), smoothstep(0.15, 0.72, along));
-        lightBody = mix(lightBody, brainVoltWarm, smoothstep(0.68, 0.98, along));
+        vec3 lightBody = mix(bioSageCore, mix(bioEucalyptus, bioDeep, 0.35), smoothstep(0.15, 0.72, along));
+        lightBody = mix(lightBody, brainSageWarm, smoothstep(0.68, 0.98, along));
 
-        // 2) Finale koyu karbon (#0E1012) görünümü: 20.000 nöronlu 3D beyinle BİREBİR aynı platin + #D2FF00 Volt akson!
-        vec3 platinumAxon = vec3(0.74, 0.78, 0.76);
-        vec3 voltPure = vec3(0.82, 1.0, 0.0);
-        vec3 darkBody = mix(platinumAxon * 0.42, voltPure, clamp(fresnel * 0.68 + smoothstep(0.62, 1.0, along) * 0.45, 0.0, 1.0));
+        // 2) Finale obsidyen (#0B0D0E) görünümü: 3D beyinle birebir aynı platin + botanik adaçayı akson
+        vec3 platinumAxon = vec3(0.76, 0.78, 0.76);
+        vec3 sagePure = vec3(0.54, 0.72, 0.63);
+        vec3 darkBody = mix(platinumAxon * 0.45, sagePure, clamp(fresnel * 0.68 + smoothstep(0.62, 1.0, along) * 0.45, 0.0, 1.0));
 
         vec3 bodyBase = mix(lightBody, darkBody, uDarkBlend);
 
-        // Merkez eksende beyne doğru akan aksiyon potansiyeli darbesi + uç sinaps parıltısı
         float coreAxis = pow(ndv, 3.0);
         float pulsePos = fract(uTime * 0.24 * uMotion);
         float dPulse = abs(along - pulsePos);
         float travelPulse = exp(-dPulse * dPulse * 85.0);
         float tipGlow = exp(-max(0.0, uHead - along) * 24.0);
 
-        vec3 filamentCol = mix(uAccent, voltPure, clamp(uDarkBlend + smoothstep(0.72, 1.0, along) * 0.65, 0.0, 1.0));
-        vec3 col = mix(bodyBase, filamentCol * (0.96 + uDarkBlend * 0.45), coreAxis * (0.34 + travelPulse * 0.55) + tipGlow * 0.52);
+        vec3 filamentCol = mix(uAccent, sagePure, clamp(uDarkBlend + smoothstep(0.72, 1.0, along) * 0.65, 0.0, 1.0));
+        vec3 col = mix(bodyBase, filamentCol * (0.96 + uDarkBlend * 0.42), coreAxis * (0.34 + travelPulse * 0.55) + tipGlow * 0.5);
 
-        // Stüdyo softbox yansıma şeridi + ince-film volt kenar
         vec3 L1 = normalize(vec3(-0.45, 0.78, 0.44));
         vec3 H1 = normalize(L1 + V);
         float specMain = pow(max(0.0, dot(N, H1)), 36.0);
         float specRibbon = smoothstep(0.86, 0.97, dot(reflect(-V, N), normalize(vec3(-0.3, 0.82, 0.48))));
 
-        vec3 thinFilm = mix(vec3(0.58, 0.86, 0.16), voltPure, 0.55);
+        vec3 thinFilm = mix(vec3(0.42, 0.64, 0.53), sagePure, 0.55);
         col = mix(col, thinFilm, fresnel * (0.38 + uDarkBlend * 0.25));
         col += vec3(0.98, 1.0, 0.96) * (specMain * 0.48 + specRibbon * 0.38 + travelPulse * uDarkBlend * 0.35);
 
-        // Sol metin sütununun arkasında buzlu cam şeffaflığı (Finale'de tamamen beynin sağ kanadında netleşir)
-        float leftMarginClear = smoothstep(-2.05, -2.48, vWorldPos.x);
-        float rightAtriumClear = smoothstep(-0.08, 0.52, vWorldPos.x);
-        float readabilityVeil = clamp(0.28 + max(leftMarginClear, rightAtriumClear) * 0.72, 0.28, 1.0);
+        // Sağ açık galeri koridorunda %100 parlak, sol metin bölgesinde nazikçe şeffaflaşır
+        float rightGalleryClear = smoothstep(0.05, 0.72, vWorldPos.x);
+        float topSkyClear = smoothstep(1.05, 1.48, vWorldPos.y);
+        float readabilityVeil = clamp(0.28 + max(rightGalleryClear, topSkyClear) * 0.72, 0.28, 1.0);
         readabilityVeil = mix(readabilityVeil, 1.0, uDarkBlend);
 
         // Kuyruk beynin içine emilirken baş uç yumuşakça nöron bulutuna erir

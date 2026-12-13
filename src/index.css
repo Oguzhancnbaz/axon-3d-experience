@@ -2,15 +2,17 @@
 @import "./fonts.css";
 
 :root {
-  --bg: #0e1012;
-  --fg: #f4f5f2;
-  --fg-muted: #8a9096;
-  --hairline: rgba(255, 255, 255, 0.1);
-  --volt: #d2ff00;
+  --bg: #0b0d0e;
+  --fg: #f2f1ed;
+  --fg-muted: #8b9297;
+  --hairline: rgba(242, 241, 237, 0.11);
+  --sage: #89b8a0;
+  --pine: #24553f;
+  --gold: #d4ae74;
 
-  --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --font-display: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --font-sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
   color-scheme: dark;
@@ -29,13 +31,13 @@ body,
   font-family: var(--font-sans);
 }
 
-/* DÜNYA RENK SİSTEMİ: Mat Karbon (#0E1012) <-> Sıcak Galeri Kağıdı (#F2F1EC) + Tek Spot Volt (#D2FF00) */
+/* DÜNYA RENK SİSTEMİ: Mineral Obsidyen (#0B0D0E) <-> Klinik Arşiv Kağıdı (#F4F2EC) */
 .world {
-  --bg-rgb: 14 16 18;
-  --fg-rgb: 244 245 242;
-  --soft-rgb: 186 190 194;
-  --muted-rgb: 132 138 144;
-  --accent-rgb: 210 255 0;
+  --bg-rgb: 11 13 14;
+  --fg-rgb: 242 241 237;
+  --soft-rgb: 174 180 184;
+  --muted-rgb: 124 131 136;
+  --accent-rgb: 137 184 160;
 }
 
 html,
@@ -58,17 +60,19 @@ body {
 
 .font-display {
   font-family: var(--font-display);
-  letter-spacing: -0.045em;
+  font-optical-sizing: auto;
+  letter-spacing: -0.022em;
 }
 
 .font-mono-code {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 :focus-visible {
-  outline: 2px solid #d2ff00;
+  outline: 2px solid #89b8a0;
   outline-offset: 3px;
-  border-radius: 999px;
+  border-radius: 6px;
 }
 
 @layer components {
@@ -93,71 +97,132 @@ body {
 
   .rv {
     opacity: 0;
-    transform: translate3d(0, 18px, 0);
+    filter: blur(5px);
+    transform: translate3d(0, 16px, 0);
     transition:
       opacity 0.8s var(--ease-out),
-      transform 1s var(--ease-out);
+      filter 0.85s var(--ease-out),
+      transform 0.95s var(--ease-out);
     transition-delay: var(--d, 0ms);
   }
   .rv[data-in='true'] {
     opacity: 1;
+    filter: blur(0px);
     transform: none;
   }
   .rv-line {
     display: block;
     overflow: hidden;
-    padding-top: 0.1em;
-    padding-bottom: 0.12em;
-    margin-top: -0.1em;
-    margin-bottom: -0.12em;
+    padding-top: 0.14em;
+    padding-bottom: 0.14em;
+    margin-top: -0.14em;
+    margin-bottom: -0.14em;
   }
   .rv-line > span {
     display: block;
-    transform: translate3d(0, 112%, 0);
-    transition: transform 1.05s var(--ease-out);
+    opacity: 0;
+    filter: blur(6px);
+    transform: translate3d(0, 108%, 0) skewY(1.4deg);
+    transform-origin: left top;
+    transition:
+      opacity 0.78s var(--ease-out),
+      filter 0.92s var(--ease-out),
+      transform 1.02s var(--ease-out);
     transition-delay: var(--d, 0ms);
   }
   [data-in='true'] .rv-line > span {
+    opacity: 1;
+    filter: blur(0px);
     transform: none;
   }
 
-  /* OFF+BRAND / Lando Norris tarzı ince mat karbon cam üst çubuk */
-  .hud-bar {
-    background-color: rgb(var(--bg-rgb) / 0.72);
-    border-color: rgb(var(--fg-rgb) / 0.12);
+  /* Kelime kelime maskeli optik netleşme (Hero beyne çıkış & ana vurgu başlıkları) */
+  .rv-word {
+    display: inline-block;
+    overflow: hidden;
+    vertical-align: top;
+    padding-top: 0.12em;
+    padding-bottom: 0.14em;
+    margin-top: -0.12em;
+    margin-bottom: -0.14em;
+  }
+  .rv-word > span {
+    display: inline-block;
+    opacity: 0;
+    filter: blur(9px);
+    transform: translate3d(0, 114%, 0) skewY(2.2deg);
+    transform-origin: left bottom;
+    transition:
+      opacity 0.76s var(--ease-out),
+      filter 0.95s var(--ease-out),
+      transform 1.05s var(--ease-out);
+    transition-delay: var(--d, 0ms);
+  }
+  [data-in='true'] .rv-word > span {
+    opacity: 1;
+    filter: blur(0px);
+    transform: none;
+  }
+
+  /* Dinamik bölge / protokol değişiminde optik netleşme geçişi */
+  @keyframes opticSwap {
+    from {
+      opacity: 0;
+      filter: blur(5px);
+      transform: translate3d(0, 10px, 0);
+    }
+    to {
+      opacity: 1;
+      filter: blur(0px);
+      transform: translate3d(0, 0, 0);
+    }
+  }
+  .optic-swap {
+    animation: opticSwap 0.48s var(--ease-out) both;
+  }
+
+  /* Çizilen ince ayırıcı hat */
+  .rv-rule {
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.95s var(--ease-out);
+    transition-delay: var(--d, 0ms);
+  }
+  [data-in='true'] .rv-rule,
+  .rv-rule[data-in='true'] {
+    transform: scaleX(1);
+  }
+
+  /* Sessiz mimari üst çubuk (metin sızdırmayan temiz buzlu cam) */
+  .site-header-bar {
+    background-color: rgb(var(--bg-rgb) / 0.92);
+    border-bottom: 1px solid rgb(var(--fg-rgb) / 0.09);
     color: rgb(var(--fg-rgb));
-    backdrop-filter: blur(20px) saturate(130%);
-    -webkit-backdrop-filter: blur(20px) saturate(130%);
+    backdrop-filter: blur(22px) saturate(120%);
+    -webkit-backdrop-filter: blur(22px) saturate(120%);
   }
 
-  .hud-panel {
+  .clinical-panel {
     background: linear-gradient(
-      155deg,
-      rgba(20, 22, 25, 0.86) 0%,
-      rgba(12, 14, 16, 0.92) 100%
+      165deg,
+      rgba(16, 19, 21, 0.74) 0%,
+      rgba(10, 12, 14, 0.84) 100%
     );
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    backdrop-filter: blur(22px);
-    -webkit-backdrop-filter: blur(22px);
+    border: 1px solid rgba(242, 241, 237, 0.12);
+    backdrop-filter: blur(22px) saturate(118%);
+    -webkit-backdrop-filter: blur(22px) saturate(118%);
     box-shadow:
-      0 26px 64px -26px rgba(0, 0, 0, 0.72),
-      inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  }
-
-  .hud-dock {
-    background: rgba(14, 16, 18, 0.88);
-    border: 1px solid rgba(255, 255, 255, 0.11);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    box-shadow: 0 22px 54px -22px rgba(0, 0, 0, 0.75);
+      0 24px 56px -28px rgba(0, 0, 0, 0.72),
+      inset 0 1px 0 rgba(242, 241, 237, 0.08);
   }
 
   .mobile-scrim {
     background: linear-gradient(
       180deg,
-      rgba(14, 16, 18, 0) 0%,
-      rgba(14, 16, 18, 0.76) 24%,
-      rgba(14, 16, 18, 0.96) 100%
+      rgba(11, 13, 14, 0) 0%,
+      rgba(11, 13, 14, 0.56) 14%,
+      rgba(11, 13, 14, 0.94) 32%,
+      rgba(11, 13, 14, 0.98) 100%
     );
   }
 
@@ -169,65 +234,79 @@ body {
     display: none;
   }
 
+  /* Sakin cümle düzeni üst menü bağlantısı — hover'da ince alt çizgi çizer */
   .nav-link {
+    position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 0.45rem;
-    padding: 0.42rem 0.78rem;
+    padding: 0.35rem 0.2rem;
+    font-size: 0.84rem;
+    font-weight: 400;
+    letter-spacing: -0.005em;
+    color: rgb(var(--fg-rgb) / 0.74);
+    transition: color 0.22s ease;
+  }
+  .nav-link::after {
+    content: '';
+    position: absolute;
+    left: 0.2rem;
+    right: 0.2rem;
+    bottom: 0.15rem;
+    height: 1px;
+    background-color: currentColor;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.36s var(--ease-out);
+  }
+  .nav-link:hover,
+  .nav-link:focus-visible {
+    color: rgb(var(--fg-rgb));
+  }
+  .nav-link:hover::after,
+  .nav-link:focus-visible::after {
+    transform: scaleX(1);
+  }
+
+  /* Birincil klinik eylem düğmesi — temiz kemik beyazı / koyu mürekkep */
+  .btn-clinical {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
     border-radius: 999px;
-    font-size: 0.75rem;
+    background-color: #f2f1ed;
+    color: #0b0d0e;
+    font-size: 0.875rem;
     font-weight: 500;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    letter-spacing: -0.005em;
     transition:
-      background-color 0.22s ease,
-      color 0.22s ease;
+      transform 0.24s var(--ease-out),
+      background-color 0.24s ease,
+      color 0.24s ease;
   }
-  .nav-link:hover {
-    background-color: rgb(var(--fg-rgb) / 0.08);
+  .btn-clinical:hover {
+    background-color: #dce8e0;
+    transform: translateY(-1px);
   }
 
-  /* Lando Norris imza spot düğme (#D2FF00 zemin, keskin karbon yazı) */
-  .btn-volt {
+  .btn-clinical-dark {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
     border-radius: 999px;
-    background-color: #d2ff00;
-    color: #0e1012;
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    background-color: #14171a;
+    color: #f4f2ec;
+    font-size: 0.875rem;
+    font-weight: 500;
+    letter-spacing: -0.005em;
     transition:
       transform 0.24s var(--ease-out),
-      background-color 0.2s ease;
+      background-color 0.24s ease;
   }
-  .btn-volt:hover {
-    background-color: #deff40;
+  .btn-clinical-dark:hover {
+    background-color: #24553f;
     transform: translateY(-1px);
-  }
-
-  .btn-primary-world {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    border-radius: 999px;
-    background-color: rgb(var(--fg-rgb));
-    color: rgb(var(--bg-rgb));
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    transition:
-      transform 0.24s var(--ease-out),
-      opacity 0.2s ease;
-  }
-  .btn-primary-world:hover {
-    transform: translateY(-1px);
-    opacity: 0.9;
   }
 
   .btn-ghost-world {
@@ -239,10 +318,9 @@ body {
     border: 1px solid rgb(var(--fg-rgb) / 0.22);
     background-color: transparent;
     color: rgb(var(--fg-rgb));
-    font-size: 0.75rem;
-    font-weight: 500;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-size: 0.875rem;
+    font-weight: 400;
+    letter-spacing: -0.005em;
     transition:
       transform 0.24s var(--ease-out),
       border-color 0.22s ease,
@@ -251,7 +329,52 @@ body {
   .btn-ghost-world:hover {
     transform: translateY(-1px);
     border-color: rgb(var(--fg-rgb) / 0.5);
-    background-color: rgb(var(--fg-rgb) / 0.07);
+    background-color: rgb(var(--fg-rgb) / 0.06);
+  }
+
+  /* İnce tipografik metin kaydırma (hover'da sakin stüdyo zanaati) */
+  .roll-label {
+    display: inline-grid;
+    overflow: clip;
+    line-height: 1.2;
+  }
+  .roll-label > span {
+    grid-area: 1 / 1;
+    transition: translate 0.44s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .roll-label > span + span {
+    translate: 0 112%;
+  }
+  @media (hover: hover) {
+    .btn-clinical:hover .roll-label > span,
+    .btn-clinical-dark:hover .roll-label > span,
+    .btn-ghost-world:hover .roll-label > span {
+      translate: 0 -112%;
+    }
+    .btn-clinical:hover .roll-label > span + span,
+    .btn-clinical-dark:hover .roll-label > span + span,
+    .btn-ghost-world:hover .roll-label > span + span {
+      translate: 0 0;
+    }
+  }
+  .btn-clinical:focus-visible .roll-label > span,
+  .btn-clinical-dark:focus-visible .roll-label > span,
+  .btn-ghost-world:focus-visible .roll-label > span {
+    translate: 0 -112%;
+  }
+  .btn-clinical:focus-visible .roll-label > span + span,
+  .btn-clinical-dark:focus-visible .roll-label > span + span,
+  .btn-ghost-world:focus-visible .roll-label > span + span {
+    translate: 0 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .roll-label > span {
+      transition: none;
+      translate: none !important;
+    }
+    .roll-label > span + span {
+      visibility: hidden;
+    }
   }
 }
 

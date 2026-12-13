@@ -3,12 +3,13 @@ import { buildQrMatrix } from '../utils/qrSvg'
 
 interface QrBadgeProps {
   value: string
+  displayText?: string
   caption: string
   compact?: boolean
 }
 
 /** Gerçek telefon kamerasıyla taranabilir minimalist vektör SVG QR bileşeni */
-export function QrBadge({ value, caption, compact = false }: QrBadgeProps) {
+export function QrBadge({ value, displayText, caption, compact = false }: QrBadgeProps) {
   const matrix = useMemo(() => buildQrMatrix(value), [value])
   const size = matrix.length
   const quiet = 3
@@ -56,8 +57,10 @@ export function QrBadge({ value, caption, compact = false }: QrBadgeProps) {
         </svg>
       </div>
       <div className={compact ? 'min-w-0 space-y-1' : 'space-y-0.5 px-1'}>
-        <p className="text-xs font-medium text-[#F5F5F7]">{caption}</p>
-        <p className="font-mono-code max-w-[172px] truncate text-[10px] text-white/45">{value}</p>
+        <p className="text-xs font-medium text-[#F2F1ED]">{caption}</p>
+        <p className="font-mono-code max-w-[184px] truncate text-[11px] text-[#F2F1ED]/52">
+          {displayText ?? value}
+        </p>
       </div>
     </div>
   )

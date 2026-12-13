@@ -20,7 +20,9 @@ export function createMotion(): Motion {
     autoRaf: false,
     anchors: true,
     smoothWheel: true,
-    lerp: 0.09,
+    wheelMultiplier: 0.56,
+    touchMultiplier: 0.85,
+    lerp: 0.068,
   })
 
   gsap.ticker.lagSmoothing(0)

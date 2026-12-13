@@ -14,12 +14,33 @@ import { SITE_CONFIG } from '../content/projectConfig'
 import type { CapsuleProfile } from '../content/projectConfig'
 import { buildBiotechCapsule } from './capsuleGeometry'
 import type { BiotechCapsuleRig } from './capsuleGeometry'
+import { createManifestoInkWordsRig } from './manifestoInkWordsRig'
+import type { ManifestoInkWordsRig } from './manifestoInkWordsRig'
 import { createNeuralCortexRig } from './neuralCortexRig'
 import type { NeuralCortexRig } from './neuralCortexRig'
+import type { FinaleSymbol } from './symbolPointClouds'
 import { createSynapticConduitRig } from './synapticConduitRig'
 import type { SynapticConduitRig } from './synapticConduitRig'
+import { createSynapticPrologueRig } from './synapticPrologueRig'
+import type { PrologueCameraMode, SynapticPrologueRig } from './synapticPrologueRig'
 import { createTopographicField } from './topographicField'
 import type { TopographicFieldRig } from './topographicField'
+import { createUiDissolveRig } from './uiDissolveRig'
+import type { UiDissolveRig } from './uiDissolveRig'
+
+export type { PrologueCameraMode }
+export type StageCameraPreset = 'editorial' | 'macro' | 'dorsal'
+
+export interface StagePerfSnapshot {
+  calls: number
+  triangles: number
+  lines: number
+  points: number
+  geometries: number
+  textures: number
+  programs: number
+  dpr: number
+}
 
 export interface ProjectedHotspot {
   id: number
@@ -38,6 +59,14 @@ function nearestAngle(from: number, to: number): number {
 }
 
 export interface CortexStageState {
+  /** 0: mikroskobik sinaptik aralık prologu, 0..1: akson tüneli kamera uçuşu, 1: normal Hero ve site */
+  prologueProgress: number
+  /** 0..1 imlecin mikroskobik sinaps aralığına yakınlık uyarımı */
+  prologueExcitation: number
+  /** Prolog koridor kamera açısı: 'fps' | 'wide' | 'orbit' */
+  prologueCamera: PrologueCameraMode
+  /** Ana sahne kamera ön ayarı: 'editorial' | 'macro' | 'dorsal' */
+  cameraPreset: StageCameraPreset
   atlasBlend: number
   activeRegion: number
   stimulusRate: number
@@ -49,7 +78,13 @@ export interface CortexStageState {
   manifestoBlend: number
   manifestoProgress: number
   manifestoRow: number
+  /** Beyaz bölüm sağ galeri DOM vitrininin canlı NDC konumu ve görünürlüğü */
+  manifestoSlotNdcX: number
+  manifestoSlotNdcY: number
+  manifestoSlotVis: number
   finaleBlend: number
+  /** Finale'de 20.000 beyin noktasının bürüneceği Igloo tarzı 3D sembol */
+  finaleSymbol: FinaleSymbol
   pointerX: number
   pointerY: number
   motionEnabled: boolean
@@ -61,7 +96,16 @@ const PROFILE_MAP: Record<CapsuleProfile['id'], CapsuleProfile> = {
   delta: SITE_CONFIG.capsule.profiles[2],
 }
 
-const MANIFESTO_FILAMENTS = ['#D2FF00', '#F5B952', '#34D399', '#A3E635'] as const
+const MANIFESTO_FILAMENTS = ['#6B9E85', '#B8955E', '#5B8F8D', '#809C84'] as const
+
+// 5 kortikal lobun her biri için özel sinematik kamera açısı (düşük açı, yüksek üç-çeyrek, üst kesit, makro, sub-oksipital)
+const ATLAS_CAM_ANGLES: ReadonlyArray<{ x: number; y: number; fov: number; roll: number }> = [
+  { x: 0.22, y: -0.22, fov: 35.5, roll: 0.012 },
+  { x: -0.34, y: 0.56, fov: 34.5, roll: -0.014 },
+  { x: 0.04, y: 0.96, fov: 36.0, roll: 0.0 },
+  { x: 0.34, y: -0.26, fov: 33.5, roll: 0.016 },
+  { x: -0.18, y: -0.68, fov: 34.5, roll: -0.012 },
+]
 
 function clamp01(v: number): number {
   if (!Number.isFinite(v)) return 0
@@ -99,6 +143,9 @@ export class OpticalGlassStage {
   private readonly cortexRig: NeuralCortexRig
   private readonly capsuleRig: BiotechCapsuleRig
   private readonly conduitRig: SynapticConduitRig
+  private readonly prologueRig: SynapticPrologueRig
+  private readonly uiDissolveRig: UiDissolveRig
+  private readonly manifestoInkRig: ManifestoInkWordsRig
 
   private readonly resizeObserver: ResizeObserver
   private width = 1
@@ -122,6 +169,15 @@ export class OpticalGlassStage {
   private curYaw = 0.45
   private curPitch = 0.08
   private curCamZ = 6.2
+  private lastCamFov = 38
+  private curCamRoll = 0
+  private camInitialized = false
+  private readonly curCamPos = new THREE.Vector3(0, 0.18, 39.2)
+  private readonly curCamLook = new THREE.Vector3(0, 0.14, 35.0)
+  private readonly targetCamPos = new THREE.Vector3()
+  private readonly targetCamLook = new THREE.Vector3()
+  private readonly tmpPrologueCam = new THREE.Vector3()
+  private readonly tmpPrologueLook = new THREE.Vector3()
   private brainPos = new THREE.Vector3(1.05, 0, 0)
   private brainScale = 1.0
 
@@ -135,10 +191,13 @@ export class OpticalGlassStage {
   private capSpinX = 0
   private capVelY = 0
   private capVelX = 0
-  private readonly curAccent = new THREE.Color('#D2FF00')
-  private readonly targetAccent = new THREE.Color('#D2FF00')
-  private readonly tmpCapColor = new THREE.Color('#D2FF00')
+  private readonly curAccent = new THREE.Color('#89B8A0')
+  private readonly targetAccent = new THREE.Color('#89B8A0')
+  private readonly tmpCapColor = new THREE.Color('#89B8A0')
 
+  private curPrologueP = 0
+  private walkPhase = 0
+  private curWalkSpeed = 0
   private ptrSmooth = new THREE.Vector2(0, 0)
   private ptrWorld = new THREE.Vector3(0, 0, 10)
   private pointerActive = 0
@@ -172,6 +231,7 @@ export class OpticalGlassStage {
     })
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.toneMapping = THREE.NoToneMapping
+    this.renderer.info.autoReset = false
 
     this.scene = new THREE.Scene()
     this.camera = new THREE.PerspectiveCamera(38, 1, 0.1, 80)
@@ -195,7 +255,7 @@ export class OpticalGlassStage {
     this.keyLight.position.set(4.5, 5.5, 6.2)
     this.scene.add(this.keyLight)
 
-    this.rimLight = new THREE.DirectionalLight('#d2ff00', 1.45)
+    this.rimLight = new THREE.DirectionalLight('#89b8a0', 1.25)
     this.rimLight.position.set(-5.2, 2.4, -4.4)
     this.scene.add(this.rimLight)
 
@@ -221,10 +281,23 @@ export class OpticalGlassStage {
     this.conduitRig = createSynapticConduitRig()
     this.scene.add(this.conduitRig.root)
 
-    // Keskin, abartısız editoryal post-processing (sıfır kromatik renk ayrışması!)
+    // 5. Awwwards SOTD Sinematik Prolog: 4 Perdeli Sinaps -> Molekül -> Korteks -> 3D Beyin
+    this.prologueRig = createSynapticPrologueRig()
+    this.scene.add(this.prologueRig.root)
+
+    // 6. Atlas buton/kart şablonundan kopup Kepler eksenine akan parçacık çözünmesi (1 draw call, köprü dışı 0)
+    this.uiDissolveRig = createUiDissolveRig()
+    this.scene.add(this.uiDissolveRig.root)
+
+    // 7. Beyaz sayfada kaybolmayan noktalar -> '250 mg / 6 SAAT / BDNF / ISO' 3D mürekkep-nokta tipografi (1 draw call)
+    this.manifestoInkRig = createManifestoInkWordsRig()
+    this.scene.add(this.manifestoInkRig.root)
+
+    // Keskin, abartısız editoryal post-processing (mobilde MSAA kapalı -> fill-rate & batarya tasarrufu!)
+    const isSmallScreen = typeof window !== 'undefined' && window.innerWidth < 768
     this.composer = new EffectComposer(this.renderer, {
       frameBufferType: THREE.HalfFloatType,
-      multisampling: 4,
+      multisampling: isSmallScreen ? 0 : 4,
     })
     this.composer.addPass(new RenderPass(this.scene, this.camera))
 
@@ -301,6 +374,43 @@ export class OpticalGlassStage {
     this.capBirth = 0
     this.capsuleRig.root.visible = false
     this.conduitRig.root.visible = false
+    this.uiDissolveRig.root.visible = false
+    this.manifestoInkRig.root.visible = false
+  }
+
+  /** Üst menüden uzak sekmeye atlarken ara sahneleri bir anlığına göstermeden hedef sahneye anında senkronlar */
+  snapToState(state: CortexStageState) {
+    this.curAtlas = clamp01(state.atlasBlend)
+    this.curMorphBridge = clamp01(state.morphBridgeProgress)
+    this.curCapsule = clamp01(state.capsuleBlend)
+    this.curManifesto = clamp01(state.manifestoBlend)
+    this.curManifestoProg = clamp01(state.manifestoProgress)
+    this.curFinale = clamp01(state.finaleBlend)
+    const manifestoClean = clamp01(this.curManifesto) * clamp01(1 - this.curFinale * 1.75)
+    const capVis =
+      Math.max(smoothstep(0.46, 0.88, this.curMorphBridge), this.curCapsule) *
+      (1 - smoothstep(0.0, 0.56, manifestoClean)) *
+      clamp01(1 - this.curFinale * 2.8)
+    this.capBirth = capVis
+    if (capVis < 0.024) {
+      this.capScale = 0.001
+      this.capsuleRig.root.visible = false
+    }
+    this.camInitialized = false
+  }
+
+  getPerfSnapshot(): StagePerfSnapshot {
+    const info = this.renderer.info
+    return {
+      calls: info.render.calls,
+      triangles: info.render.triangles,
+      lines: info.render.lines,
+      points: info.render.points,
+      geometries: info.memory.geometries,
+      textures: info.memory.textures,
+      programs: info.programs ? info.programs.length : 0,
+      dpr: this.renderer.getPixelRatio(),
+    }
   }
 
   private resize() {
@@ -321,12 +431,13 @@ export class OpticalGlassStage {
   }
 
   render(timeSec: number, rawDt: number, state: CortexStageState) {
-    if (this.disposed || this.contextLost) return
+    if (this.disposed || this.contextLost || document.hidden) return
 
     const dt = Math.min(0.05, Math.max(0.001, rawDt))
     const activeTime = state.motionEnabled ? timeSec : 0
     const motionScale = state.motionEnabled ? 1 : 0
-    const isNarrow = this.width < 960
+    // Tailwind `lg:` kırılımıyla (1024px) birebir eşleştirildi -> 960–1023px ölü bölgesi SIFIR!
+    const isNarrow = this.width < 1024
 
     this.introAge = Math.min(2.5, this.introAge + dt)
     const introT = clamp01((this.introAge - 0.1) / 1.1)
@@ -353,26 +464,232 @@ export class OpticalGlassStage {
     const colorBlendAtlas = this.curAtlas * (1 - this.curCapsule)
     const colorBlendCapsule = Math.max(this.curMorphBridge * 0.65, this.curCapsule) * (1 - this.curFinale)
     const colorBlendManifesto = clamp01(this.curManifesto) * clamp01(1 - this.curFinale * 1.75)
-    this.targetAccent.set('#D2FF00')
+    this.targetAccent.set('#89B8A0')
     this.tmpCapColor.set(region.accentHex)
     this.targetAccent.lerp(this.tmpCapColor, clamp01(colorBlendAtlas))
     this.tmpCapColor.set(profile.accentHex)
     this.targetAccent.lerp(this.tmpCapColor, clamp01(colorBlendCapsule))
     this.tmpCapColor.set(MANIFESTO_FILAMENTS[manifestoRowIdx])
     this.targetAccent.lerp(this.tmpCapColor, clamp01(colorBlendManifesto * 0.85))
+    if (this.curFinale > 0.25 && state.finaleSymbol !== 'brain') {
+      const symHex =
+        state.finaleSymbol === 'x'
+          ? '#DCE2E6'
+          : state.finaleSymbol === 'instagram'
+            ? '#D4AE74'
+            : '#89B8A0'
+      this.tmpCapColor.set(symHex)
+      this.targetAccent.lerp(this.tmpCapColor, smoothstep(0.25, 0.8, this.curFinale))
+    }
     this.curAccent.lerp(this.targetAccent, 1 - Math.exp(-5.5 * dt))
 
-    // Kamera pozisyonunu önce güncelle (projeksiyon ve raycast daima kesin olsun)
+    // Birinci şahıs (FPS) beyin dokusu yürüyüşü: ani atlama/yeniden başlatmada anında hizalanır, yürürken ağırlıklı ataletle akar
+    const rawPrologueP = clamp01(state.prologueProgress)
+    const prevPrologueP = this.curPrologueP
+    if (Math.abs(rawPrologueP - this.curPrologueP) > 0.45) {
+      this.curPrologueP = rawPrologueP
+      this.curWalkSpeed = 0
+      this.camInitialized = false
+    } else {
+      this.curPrologueP = THREE.MathUtils.damp(this.curPrologueP, rawPrologueP, 6.2, dt)
+    }
+    const deltaWalk = Math.abs(this.curPrologueP - prevPrologueP)
+    this.walkPhase += deltaWalk * 16.0
+    const instWalkSpeed = Math.min(1, (deltaWalk / Math.max(0.001, dt)) * 4.2)
+    this.curWalkSpeed = THREE.MathUtils.damp(this.curWalkSpeed, instWalkSpeed, 6.0, dt)
+
+    const prologueP = this.curPrologueP
+    const inPrologue = prologueP < 0.996
     const atlasLock = this.curAtlas * (1 - Math.max(this.curMorphBridge, this.curCapsule)) * (1 - this.curFinale)
+    const capsuleActive = this.curCapsule * (1 - this.curManifesto) * (1 - this.curFinale)
+    const bridgeWave = Math.sin(clamp01(this.curMorphBridge) * Math.PI) * (1 - this.curCapsule)
+    const heroBaseCamZ = isNarrow ? 6.9 : 5.75
     const targetCamZ = THREE.MathUtils.lerp(
-      isNarrow ? 6.9 : 5.75,
+      heroBaseCamZ,
       isNarrow ? region.cameraDist + 1.2 : region.cameraDist,
       atlasLock,
     )
-    this.curCamZ = THREE.MathUtils.damp(this.curCamZ, targetCamZ + (1 - introEase) * 2.1, 4.6, dt)
-    this.camera.position.set(this.ptrSmooth.x * 0.12, this.ptrSmooth.y * 0.08, this.curCamZ)
-    this.camera.lookAt(0, 0, 0)
+    this.curCamZ = THREE.MathUtils.damp(this.curCamZ, targetCamZ + (1 - introEase) * 0.6, 4.6, dt)
+
+    let desiredFov = 38
+    let desiredRoll = 0
+
+    if (inPrologue) {
+      const { fov, rollZ } = this.prologueRig.sampleCamera(
+        prologueP,
+        this.ptrSmooth.x,
+        this.ptrSmooth.y,
+        heroBaseCamZ,
+        isNarrow,
+        activeTime,
+        this.walkPhase,
+        this.curWalkSpeed,
+        state.prologueCamera,
+        this.tmpPrologueCam,
+        this.tmpPrologueLook,
+      )
+      this.targetCamPos.copy(this.tmpPrologueCam)
+      this.targetCamLook.copy(this.tmpPrologueLook)
+      desiredFov = fov
+      desiredRoll = rollZ
+      if (!this.camInitialized) {
+        this.curCamPos.copy(this.targetCamPos)
+        this.curCamLook.copy(this.targetCamLook)
+        this.curCamRoll = desiredRoll
+        this.lastCamFov = desiredFov
+        this.camera.fov = desiredFov
+        this.camera.updateProjectionMatrix()
+        this.camInitialized = true
+      } else {
+        // Kamera açısı geçişlerinde (FPS <-> Geniş <-> Yörünge) pürüzsüz Steadicam süzülmesi
+        this.curCamPos.x = THREE.MathUtils.damp(this.curCamPos.x, this.targetCamPos.x, 7.2, dt)
+        this.curCamPos.y = THREE.MathUtils.damp(this.curCamPos.y, this.targetCamPos.y, 7.2, dt)
+        this.curCamPos.z = THREE.MathUtils.damp(this.curCamPos.z, this.targetCamPos.z, 7.2, dt)
+        this.curCamLook.x = THREE.MathUtils.damp(this.curCamLook.x, this.targetCamLook.x, 7.8, dt)
+        this.curCamLook.y = THREE.MathUtils.damp(this.curCamLook.y, this.targetCamLook.y, 7.8, dt)
+        this.curCamLook.z = THREE.MathUtils.damp(this.curCamLook.z, this.targetCamLook.z, 7.8, dt)
+        this.curCamRoll = THREE.MathUtils.damp(this.curCamRoll, desiredRoll, 6.5, dt)
+      }
+    } else {
+      // ÇOKLU PERDE SİNEMATİK KAMERA KOREOGRAFİSİ + KULLANICI AÇI ÖN AYARLARI
+      const atlasAngle = ATLAS_CAM_ANGLES[regIdx] ?? ATLAS_CAM_ANGLES[0]
+      const capP = clamp01(state.capsuleProgress)
+      const capBeat12 = smoothstep(0.22, 0.44, capP)
+      const capBeat23 = smoothstep(0.6, 0.82, capP)
+      // Kapsül 3 perde reklam kamera açıları: alt mimari açı -> üst makro çekirdek -> telefoto profil
+      const capCamY =
+        THREE.MathUtils.lerp(-0.48, 0.56, capBeat12) * (1 - capBeat23) + 0.06 * capBeat23
+      const capCamZOffset =
+        THREE.MathUtils.lerp(-0.22, -0.78, capBeat12) * (1 - capBeat23) - 0.08 * capBeat23
+      const capFov =
+        THREE.MathUtils.lerp(36.0, 33.5, capBeat12) * (1 - capBeat23) + 32.5 * capBeat23
+      const capRoll =
+        THREE.MathUtils.lerp(0.018, -0.024, capBeat12) * (1 - capBeat23)
+
+      const manifestoActive = clamp01(this.curManifesto) * clamp01(1 - this.curFinale * 1.65)
+      const angleScale = isNarrow ? 0.42 : 1.0
+
+      let camX = this.ptrSmooth.x * 0.14
+      let camY = this.ptrSmooth.y * 0.09 + 0.04
+      let camZ = this.curCamZ
+      let lookX = 0
+      let lookY = 0
+      let lookZ = 0
+
+      // Perde 2: Her kortikal lobun kendine özgü kamera yükselmesi ve lensi
+      camX += atlasAngle.x * atlasLock * angleScale
+      camY += atlasAngle.y * atlasLock * angleScale
+      desiredFov = THREE.MathUtils.lerp(38, atlasAngle.fov, atlasLock)
+      desiredRoll += atlasAngle.roll * atlasLock * angleScale
+
+      // Köprü: 3D Kepler galaksisini saran geniş anamorfik yükseliş
+      camY += bridgeWave * 0.62 * angleScale
+      desiredFov += bridgeWave * 4.5
+
+      // Perde 3: Kapsül 3-aşamalı ürün reklam açıları
+      camY = THREE.MathUtils.lerp(camY, capCamY * angleScale + this.ptrSmooth.y * 0.08, capsuleActive)
+      camZ += capCamZOffset * capsuleActive * (isNarrow ? 0.55 : 1.0)
+      desiredFov = THREE.MathUtils.lerp(desiredFov, capFov, capsuleActive)
+      desiredRoll = THREE.MathUtils.lerp(desiredRoll, capRoll * angleScale, capsuleActive)
+
+      // Perde 4: Beyaz galeri bölümünde hafif paralaks nefes alışı
+      camY = THREE.MathUtils.lerp(
+        camY,
+        (-0.14 + this.curManifestoProg * 0.3) * angleScale + this.ptrSmooth.y * 0.07,
+        manifestoActive,
+      )
+      desiredFov = THREE.MathUtils.lerp(desiredFov, 39.5, manifestoActive)
+
+      // Kullanıcı seçilebilir ekstra kamera açıları (Atlas ve Kapsül bölümlerinde aktif, Finale'de nötr!)
+      const presetAuthority =
+        Math.max(atlasLock, capsuleActive) * clamp01(1 - manifestoActive * 1.5) * clamp01(1 - this.curFinale * 1.8)
+      if (presetAuthority > 0.01 && state.cameraPreset !== 'editorial') {
+        const subjectPos = capsuleActive > atlasLock ? this.capPos : this.brainPos
+        if (state.cameraPreset === 'macro') {
+          // Telefoto makro yakınlaştırma: nöron kıvrımlarına veya DNA çekirdeğine yakın optik odak
+          camZ -= (isNarrow ? 0.58 : 1.18) * presetAuthority
+          camX = THREE.MathUtils.lerp(camX, subjectPos.x * 0.42, presetAuthority)
+          camY = THREE.MathUtils.lerp(
+            camY,
+            isNarrow ? subjectPos.y * 0.25 : subjectPos.y * 0.45 + 0.08,
+            presetAuthority,
+          )
+          lookX = THREE.MathUtils.lerp(lookX, subjectPos.x * 0.34, presetAuthority)
+          lookY = THREE.MathUtils.lerp(
+            lookY,
+            isNarrow ? subjectPos.y * 0.14 : subjectPos.y * 0.34,
+            presetAuthority,
+          )
+          desiredFov = THREE.MathUtils.lerp(desiredFov, isNarrow ? 33.5 : 30.5, presetAuthority)
+        } else if (state.cameraPreset === 'dorsal') {
+          if (capsuleActive > atlasLock) {
+            // Kapsülde Apple Keynote dramatik alt-açı (mobilde üst vitrinden asla taşmaz)
+            camY = THREE.MathUtils.lerp(camY, isNarrow ? -0.32 : -1.42, presetAuthority)
+            camZ -= (isNarrow ? 0.24 : 0.65) * presetAuthority
+            lookY = THREE.MathUtils.lerp(lookY, isNarrow ? 0.28 : 0.14, presetAuthority)
+            desiredFov = THREE.MathUtils.lerp(desiredFov, 35.0, presetAuthority)
+            desiredRoll = THREE.MathUtils.lerp(desiredRoll, 0.03 * angleScale, presetAuthority)
+          } else {
+            // Beyin atlasında cerrahi üst kesit (elevated dorsal neuro-navigation crane)
+            camY = THREE.MathUtils.lerp(camY, isNarrow ? 1.72 : 2.08, presetAuthority)
+            camZ -= (isNarrow ? 0.25 : 0.52) * presetAuthority
+            lookX = THREE.MathUtils.lerp(lookX, subjectPos.x * 0.22, presetAuthority)
+            lookY = THREE.MathUtils.lerp(lookY, isNarrow ? 0.24 : -0.18, presetAuthority)
+            desiredFov = THREE.MathUtils.lerp(desiredFov, 35.5, presetAuthority)
+          }
+        }
+      }
+
+      // Perde 5 (Finale): ?, X ve Instagram nokta heykelleri tam karşıdan bozulmasız okunur
+      const fin = smoothstep(0.15, 0.82, this.curFinale)
+      camX = THREE.MathUtils.lerp(camX, this.ptrSmooth.x * 0.12, fin)
+      camY = THREE.MathUtils.lerp(camY, this.ptrSmooth.y * 0.08, fin)
+      camZ = THREE.MathUtils.lerp(camZ, isNarrow ? 6.9 : 5.85, fin)
+      lookX = THREE.MathUtils.lerp(lookX, 0, fin)
+      lookY = THREE.MathUtils.lerp(lookY, 0, fin)
+      desiredFov = THREE.MathUtils.lerp(desiredFov, 38, fin)
+      desiredRoll = THREE.MathUtils.lerp(desiredRoll, 0, fin)
+
+      this.targetCamPos.set(camX, camY, camZ)
+      this.targetCamLook.set(lookX, lookY, lookZ)
+      if (!this.camInitialized) {
+        this.curCamPos.copy(this.targetCamPos)
+        this.curCamLook.copy(this.targetCamLook)
+        this.curCamRoll = desiredRoll
+        this.camInitialized = true
+      } else {
+        this.curCamPos.x = THREE.MathUtils.damp(this.curCamPos.x, this.targetCamPos.x, 4.4, dt)
+        this.curCamPos.y = THREE.MathUtils.damp(this.curCamPos.y, this.targetCamPos.y, 4.4, dt)
+        this.curCamPos.z = THREE.MathUtils.damp(this.curCamPos.z, this.targetCamPos.z, 4.4, dt)
+        this.curCamLook.x = THREE.MathUtils.damp(this.curCamLook.x, this.targetCamLook.x, 4.8, dt)
+        this.curCamLook.y = THREE.MathUtils.damp(this.curCamLook.y, this.targetCamLook.y, 4.8, dt)
+        this.curCamLook.z = THREE.MathUtils.damp(this.curCamLook.z, this.targetCamLook.z, 4.8, dt)
+        this.curCamRoll = THREE.MathUtils.damp(this.curCamRoll, desiredRoll, 4.5, dt)
+      }
+    }
+
+    const nextFov = THREE.MathUtils.damp(this.lastCamFov, desiredFov, inPrologue ? 6.5 : 4.2, dt)
+    if (Math.abs(nextFov - this.lastCamFov) > 0.015) {
+      this.camera.fov = nextFov
+      this.lastCamFov = nextFov
+      this.camera.updateProjectionMatrix()
+    }
+    this.camera.position.copy(this.curCamPos)
+    this.camera.up.set(-Math.sin(this.curCamRoll), Math.cos(this.curCamRoll), 0)
+    this.camera.lookAt(this.curCamLook)
     this.camera.updateMatrixWorld()
+
+    this.prologueRig.update({
+      timeSec: activeTime,
+      dt,
+      progress: prologueP,
+      excitation: state.prologueExcitation,
+      walkSpeed: this.curWalkSpeed,
+      pointerX: this.ptrSmooth.x,
+      pointerY: this.ptrSmooth.y,
+      pixelRatio: this.renderer.getPixelRatio(),
+      motionScale,
+    })
 
     this.pointerNdc.set(this.ptrSmooth.x, this.ptrSmooth.y)
     this.raycaster.setFromCamera(this.pointerNdc, this.camera)
@@ -405,6 +722,38 @@ export class OpticalGlassStage {
       accentColor: this.curAccent,
       pointerX: this.ptrSmooth.x,
       pointerY: this.ptrSmooth.y,
+      isNarrow,
+      motionScale,
+    })
+
+    // 1A-2. Atlas buton/kart şablonunun parçalanıp 3D Kepler eksenine akışı + Beyaz sayfa mürekkep-nokta tipografi
+    this.uiDissolveRig.update({
+      timeSec: activeTime,
+      bridgeProgress: this.curMorphBridge * (1 - this.curCapsule * 0.5),
+      accentColor: this.curAccent,
+      pixelRatio: this.renderer.getPixelRatio(),
+      isNarrow,
+      motionScale,
+    })
+
+    const inkPlaneDepth = Math.max(1.5, this.camera.position.z - 0.15)
+    const inkHalfH = inkPlaneDepth * Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5))
+    const inkHalfW = inkHalfH * this.camera.aspect
+    const slotWorldX = this.camera.position.x + state.manifestoSlotNdcX * inkHalfW
+    const slotWorldY = this.camera.position.y + state.manifestoSlotNdcY * inkHalfH
+
+    this.manifestoInkRig.update({
+      timeSec: activeTime,
+      dt,
+      lightSurface,
+      activeRow: manifestoRowIdx,
+      slotWorldX,
+      slotWorldY,
+      slotVisibility: state.manifestoSlotVis,
+      finaleBlend: this.curFinale,
+      pointerX: this.ptrSmooth.x,
+      pointerY: this.ptrSmooth.y,
+      pixelRatio: this.renderer.getPixelRatio(),
       isNarrow,
       motionScale,
     })
@@ -442,6 +791,9 @@ export class OpticalGlassStage {
       accentColor: this.curAccent,
       motionEnabled: state.motionEnabled,
     })
+    if (inPrologue) {
+      this.topoField.dustPoints.visible = false
+    }
 
     // 2. 20.000 Platin-Grafit Nöronlu 3D Anatomik Beyin -> Elips Yörünge Köprüsü -> Perde Açılımı
     // Özel Morph Köprüsü (0 -> 0.55): Beyin merkeze gelir ve belirgin 3D elips toz yörüngesine çözülür!
@@ -468,60 +820,84 @@ export class OpticalGlassStage {
     }
 
     let targetBX = isNarrow ? 0 : 1.05
-    let targetBY = isNarrow ? 0.92 : 0.04
-    let targetScale = isNarrow ? 0.62 : 1.02
+    let targetBY = isNarrow ? 0.96 : 0.04
+    let targetScale = isNarrow ? 0.54 : 1.02
 
     targetBX = THREE.MathUtils.lerp(targetBX, isNarrow ? 0 : -1.26, this.curAtlas)
-    targetBY = THREE.MathUtils.lerp(targetBY, isNarrow ? 1.18 : 0.08, this.curAtlas)
-    targetScale = THREE.MathUtils.lerp(targetScale, isNarrow ? 0.58 : 1.04, this.curAtlas)
+    targetBY = THREE.MathUtils.lerp(targetBY, isNarrow ? 1.04 : -0.16, this.curAtlas)
+    targetScale = THREE.MathUtils.lerp(targetScale, isNarrow ? 0.50 : 0.98, this.curAtlas)
 
-    // Özel Morph Köprüsü boyunca beyin/elips TAM MERKEZDE (x=0, y=0) sergilenir ki hoca net görsün!
-    const bridgeCenterWeight = smoothstep(0.05, 0.38, this.curMorphBridge) * (1 - this.curCapsule)
+    // Özel Morph Köprüsü boyunca beyin/elips ve doğan kapsül TAM AYNI 3D MERKEZDE kilitlenir (mobilde 0 dikey sıçrama!)
+    const mobileBridgeY = 0.72
+    const mobileVitrineY = 1.05
+    const bridgeCenterWeight = smoothstep(0.05, 0.36, this.curMorphBridge) * (1 - this.curCapsule)
     targetBX = THREE.MathUtils.lerp(targetBX, 0, bridgeCenterWeight)
-    targetBY = THREE.MathUtils.lerp(targetBY, isNarrow ? 0.42 : 0.0, bridgeCenterWeight)
-    targetScale = THREE.MathUtils.lerp(targetScale, isNarrow ? 0.72 : 1.04, bridgeCenterWeight)
+    targetBY = THREE.MathUtils.lerp(targetBY, isNarrow ? mobileBridgeY : 0.0, bridgeCenterWeight)
+    targetScale = THREE.MathUtils.lerp(targetScale, isNarrow ? 0.58 : 1.04, bridgeCenterWeight)
 
-    // Kapsül bölümünde elips yörünge kapsülle BİREBİR aynı 3D merkezde (X, Y, Z) kilitlenir -> asla kesmez/üstüne binmez!
+    // Kapsül bölümünde elips yörünge ve kapsül birlikte üst %47 mobil vitrine pürüzsüz yükselir
     const capP = clamp01(state.capsuleProgress)
     const capSideForHalo = isNarrow
       ? 0
       : 1.22 - smoothstep(0.22, 0.42, capP) * 2.44 + smoothstep(0.6, 0.8, capP) * 2.44
     const capFollowWeight = this.curCapsule * (1 - this.curFinale)
     targetBX = THREE.MathUtils.lerp(targetBX, capSideForHalo, capFollowWeight)
-    targetBY = THREE.MathUtils.lerp(targetBY, isNarrow ? 1.05 : -0.02, capFollowWeight)
-    targetScale = THREE.MathUtils.lerp(targetScale, isNarrow ? 0.68 : 0.96, capFollowWeight)
+    targetBY = THREE.MathUtils.lerp(
+      targetBY,
+      isNarrow ? THREE.MathUtils.lerp(mobileVitrineY, 0.9, this.capExplode) : -0.02,
+      capFollowWeight,
+    )
+    targetScale = THREE.MathUtils.lerp(targetScale, isNarrow ? 0.49 : 0.96, capFollowWeight)
 
-    // Finale'de 3D beyin Hero ile BİREBİR aynı 3D konum, ölçek ve #D2FF00 formuna oturur -> sıfır sıçramalı sonsuz döngü!
-    targetBX = THREE.MathUtils.lerp(targetBX, isNarrow ? 0 : 1.05, this.curFinale)
-    targetBY = THREE.MathUtils.lerp(targetBY, isNarrow ? 0.92 : 0.04, this.curFinale)
-    targetScale = THREE.MathUtils.lerp(targetScale, isNarrow ? 0.62 : 1.02, this.curFinale)
+    // Finale'de 3D beyin (veya Igloo tarzı ?, X, Instagram nokta heykeli) mobilde üst açık pencerede!
+    const finaleSymbolMix = smoothstep(0.32, 0.82, this.curFinale)
+    const symbolFrontLock = state.finaleSymbol !== 'brain' ? finaleSymbolMix : 0
+    targetBX = THREE.MathUtils.lerp(targetBX, isNarrow ? 0 : 1.12, this.curFinale)
+    targetBY = THREE.MathUtils.lerp(targetBY, isNarrow ? 1.08 : 0.04, this.curFinale)
+    targetScale = THREE.MathUtils.lerp(
+      targetScale,
+      isNarrow ? 0.52 : THREE.MathUtils.lerp(1.02, 1.12, symbolFrontLock),
+      this.curFinale,
+    )
 
+    const prologueBrainReveal = inPrologue ? 0.06 + 0.94 * smoothstep(0.55, 0.94, prologueP) : 1.0
     const finalBrainScale = Math.max(
       0.001,
-      targetScale * (0.85 + introEase * 0.15) * brainOpacityScale,
+      targetScale * (0.85 + introEase * 0.15) * brainOpacityScale * prologueBrainReveal,
     )
     this.brainPos.x = THREE.MathUtils.damp(this.brainPos.x, targetBX, 5.5, dt)
     this.brainPos.y = THREE.MathUtils.damp(this.brainPos.y, targetBY, 5.5, dt)
     this.brainPos.z = THREE.MathUtils.damp(this.brainPos.z, (1 - introEase) * -1.8, 5.5, dt)
     this.brainScale = THREE.MathUtils.damp(this.brainScale, finalBrainScale, 6, dt)
 
-    // En kısa açısal yol ile sakin, ağırlıklı dönüş (uzun süre sonra Atlas'a geçince asla hızlı savrulma yapmaz!)
-    this.idleYaw += dt * 0.045 * motionScale * (1 - atlasLock)
+    // Sembol (?, X, Instagram) aktifken nazikçe kullanıcıya dönük nefes alır; beyinken serbest döner
+    this.idleYaw += dt * 0.045 * motionScale * (1 - atlasLock) * (1 - symbolFrontLock)
     const lockedYaw = nearestAngle(this.idleYaw, region.cameraYaw)
     if (atlasLock > 0.65) {
       this.idleYaw = THREE.MathUtils.damp(this.idleYaw, lockedYaw, 2.2, dt)
     }
+    const symFrontYaw = nearestAngle(this.curYaw, Math.sin(activeTime * 0.42 * motionScale) * 0.24)
+    const baseYaw = THREE.MathUtils.lerp(this.idleYaw, lockedYaw, atlasLock)
     const targetYaw =
-      THREE.MathUtils.lerp(this.idleYaw, lockedYaw, atlasLock) +
+      THREE.MathUtils.lerp(baseYaw, symFrontYaw, symbolFrontLock) +
       this.userYawOffset +
-      this.ptrSmooth.x * 0.14
+      this.ptrSmooth.x * THREE.MathUtils.lerp(0.14, 0.28, symbolFrontLock)
+    const basePitch = THREE.MathUtils.lerp(
+      0.11 + Math.sin(activeTime * 0.15) * 0.03,
+      region.cameraPitch,
+      atlasLock,
+    )
     const targetPitch =
-      THREE.MathUtils.lerp(0.11 + Math.sin(activeTime * 0.15) * 0.03, region.cameraPitch, atlasLock) +
+      THREE.MathUtils.lerp(
+        basePitch,
+        Math.sin(activeTime * 0.35 * motionScale) * 0.06,
+        symbolFrontLock,
+      ) +
       this.userPitchOffset -
-      this.ptrSmooth.y * 0.1
+      this.ptrSmooth.y * THREE.MathUtils.lerp(0.1, 0.2, symbolFrontLock)
 
-    this.curYaw = THREE.MathUtils.damp(this.curYaw, targetYaw, 3.0, dt)
-    this.curPitch = THREE.MathUtils.damp(this.curPitch, targetPitch, 3.0, dt)
+    this.curYaw = THREE.MathUtils.damp(this.curYaw, targetYaw, 3.4, dt)
+    this.curPitch = THREE.MathUtils.damp(this.curPitch, targetPitch, 3.4, dt)
 
     this.cortexRig.root.visible = this.brainScale > 0.03
     if (this.cortexRig.root.visible) {
@@ -539,6 +915,8 @@ export class OpticalGlassStage {
         focusMix: atlasLock,
         morphToHalo,
         haloDisperse: haloDisperse * (1 - finaleRebirth),
+        finaleSymbol: state.finaleSymbol,
+        finaleSymbolMix,
         accentColor: this.curAccent,
         stimulusRate: state.stimulusRate,
         motionScale,
@@ -546,28 +924,28 @@ export class OpticalGlassStage {
       })
     }
 
-    // 3. MAT SERAMİK & OPTİK CAM 3D KAPSÜL (Elips Yörünge İçinden Doğar -> Beyaz Sayfada Zarifçe Yukarı Süzülüp Eriyip Çıkar!)
-    const bridgeCapBirth = smoothstep(0.46, 0.88, this.curMorphBridge)
+    // 3. MAT SERAMİK & OPTİK CAM 3D KAPSÜL (Elips Yörüngeyle Aynı Merkezde 3 Aşamada Oluşur!)
+    const bridgeCapBirth = smoothstep(0.32, 0.88, this.curMorphBridge)
     const capPresence = Math.max(bridgeCapBirth, clamp01(this.curCapsule))
     const capExitEase = smoothstep(0.0, 0.56, manifestoClean)
     const capVis = capPresence * (1 - capExitEase) * clamp01(1 - this.curFinale * 2.8)
-    // Doğuş/çözülüş ilerlemesi kendi yavaş zaman sabitiyle akış -> kapsül asla bir anda belirmez
-    const capWasHidden = this.capBirth < 0.006
-    this.capBirth = THREE.MathUtils.damp(
-      this.capBirth,
-      capVis,
-      capVis > this.capBirth ? 2.2 : 3.0,
-      dt,
-    )
-    if (this.capBirth < 0.004 && capVis < 0.004) this.capBirth = 0
+    const capWasHidden = this.capBirth < 0.025
+    const capFadeLambda = capVis > this.capBirth ? 3.2 : capVis < 0.005 ? 6.8 : 3.6
+    this.capBirth = THREE.MathUtils.damp(this.capBirth, capVis, capFadeLambda, dt)
+    if (this.capBirth < 0.024 && capVis < 0.004) this.capBirth = 0
 
-    if (this.capBirth > 0.006) {
+    if (this.capBirth > 0.024) {
       const p = clamp01(state.capsuleProgress)
       const b12 = smoothstep(0.22, 0.42, p)
       const b23 = smoothstep(0.6, 0.8, p)
       const capsuleSideX = isNarrow ? 0 : 1.22 - b12 * 2.44 + b23 * 2.44
-      // Köprüde merkezde (x=0) doğar, Kapsül bölümünde sağ/sol editoryal ritme akar
       const sideX = THREE.MathUtils.lerp(0, capsuleSideX, clamp01(this.curCapsule))
+      // Mobilde köprüde elipsin tam ortasında (0.72) doğar, kapsül bölümünde üst vitrine (1.05) yükselir;
+      // açık çekirdek (Beat 2) anında üst cam kubbe asla üst menü çubuğuna değmez!
+      const mobileCapVitrineY = THREE.MathUtils.lerp(mobileVitrineY, 0.9, this.capExplode)
+      const baseCapY = isNarrow
+        ? THREE.MathUtils.lerp(mobileBridgeY, mobileCapVitrineY, clamp01(this.curCapsule))
+        : -0.02
       const targetExplode =
         smoothstep(0.25, 0.44, p) * (1 - smoothstep(0.6, 0.78, p)) * clamp01(this.curCapsule)
 
@@ -576,21 +954,20 @@ export class OpticalGlassStage {
       this.capVelY *= Math.exp(-3.4 * dt)
       this.capVelX *= Math.exp(-4.2 * dt)
 
-      const baseCapScale = (isNarrow ? 0.62 : 0.9) * (1 - this.capExplode * 0.14)
+      const baseCapScale =
+        (isNarrow ? 0.5 : 0.9) * (1 - this.capExplode * (isNarrow ? 0.27 : 0.14))
       const birthEase = smoothstep(0, 1, this.capBirth)
-      const targetCapScale = baseCapScale * (0.82 + 0.18 * birthEase)
-      // Beyaz bölüme geçerken kapsül aniden pat diye küçülmez: yukarı süzülür, geriye eğilir ve erir!
+      const targetCapScale = baseCapScale * (0.68 + 0.32 * birthEase)
       const exitLiftY = capExitEase * 2.15
       const exitDepthZ = -capExitEase * 1.4
       if (capWasHidden) {
-        // İlk karede yörüngenin tam 3D merkezinde (z = 0.0) doğsun -> ön halka önde, arka halka arkada!
-        this.capPos.set(sideX, (isNarrow ? 1.05 : -0.02) + exitLiftY, exitDepthZ)
+        this.capPos.set(sideX, baseCapY + exitLiftY, exitDepthZ)
         this.capScale = targetCapScale
       }
       this.capPos.x = THREE.MathUtils.damp(this.capPos.x, sideX, 5.5, dt)
       this.capPos.y = THREE.MathUtils.damp(
         this.capPos.y,
-        (isNarrow ? 1.05 : -0.02) + Math.sin(activeTime * 0.95) * 0.04 + exitLiftY,
+        baseCapY + Math.sin(activeTime * 0.95) * 0.035 + exitLiftY,
         5.5,
         dt,
       )
@@ -657,6 +1034,7 @@ export class OpticalGlassStage {
         clamp01(1 - morphToHalo * 2.4) *
         clamp01(1 - this.curManifesto * 2.5) *
         clamp01(1 - this.curFinale * 2.5) *
+        smoothstep(0.84, 1.0, prologueP) *
         introEase
 
       const halfW = this.width * 0.5
@@ -696,9 +1074,12 @@ export class OpticalGlassStage {
       6.0 + Math.sin(sweepAng) * 1.2,
     )
 
-    // 5. Sessiz Optik Post-Processing (sadece hafif temiz Bloom + ince editoryal gren)
+    // 5. Sessiz Optik Post-Processing (sinaps ateşlemesinde organik fotoğrafik parlama + temiz editoryal gren)
     const darkFactor = 1 - lightSurface
-    this.bloomEffect.intensity = darkFactor * 0.34
+    const ignitionBloomBoost = inPrologue
+      ? Math.sin(smoothstep(0.01, 0.42, prologueP) * Math.PI) * 0.28
+      : 0
+    this.bloomEffect.intensity = darkFactor * 0.34 + ignitionBloomBoost
     this.noiseEffect.blendMode.opacity.value = darkFactor > 0.4 ? 0.018 : 0.008
 
     this.renderer.info.reset()
@@ -716,6 +1097,9 @@ export class OpticalGlassStage {
     this.cortexRig.dispose()
     this.capsuleRig.dispose()
     this.conduitRig.dispose()
+    this.prologueRig.dispose()
+    this.uiDissolveRig.dispose()
+    this.manifestoInkRig.dispose()
 
     this.scene.environment = null
     this.envRT.dispose()

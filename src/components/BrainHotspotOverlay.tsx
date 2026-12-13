@@ -19,6 +19,7 @@ interface BrainHotspotOverlayProps {
 export const BrainHotspotOverlay = forwardRef<BrainHotspotOverlayHandle, BrainHotspotOverlayProps>(
   function BrainHotspotOverlay({ activeRegion, onSelectRegion }, ref) {
     const itemRefs = useRef<Array<HTMLButtonElement | null>>([])
+    const hiddenRef = useRef<boolean[]>(SITE_CONFIG.atlas.regions.map(() => true))
 
     useImperativeHandle(ref, () => ({
       sync(pins) {
@@ -27,10 +28,14 @@ export const BrainHotspotOverlay = forwardRef<BrainHotspotOverlayHandle, BrainHo
           if (!el) continue
           const p = pins[i]
           if (p.opacity < 0.04) {
-            el.style.opacity = '0'
-            el.style.pointerEvents = 'none'
+            if (!hiddenRef.current[i]) {
+              hiddenRef.current[i] = true
+              el.style.opacity = '0'
+              el.style.pointerEvents = 'none'
+            }
             continue
           }
+          hiddenRef.current[i] = false
           const scale = 0.86 + p.frontness * 0.16
           el.style.opacity = p.opacity.toFixed(2)
           el.style.pointerEvents = p.opacity > 0.24 ? 'auto' : 'none'
@@ -59,7 +64,7 @@ export const BrainHotspotOverlay = forwardRef<BrainHotspotOverlayHandle, BrainHo
                 onSelectRegion(idx)
               }}
               style={{ opacity: 0, pointerEvents: 'none' }}
-              className="group fixed top-0 left-0 flex cursor-pointer items-center will-change-transform focus-visible:outline-none"
+              className="group fixed top-0 left-0 flex cursor-pointer items-center rounded-full will-change-transform focus-visible:ring-2 focus-visible:ring-[#89B8A0] focus-visible:outline-none"
             >
               <span
                 className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-transform duration-300 group-hover:scale-125 ${
@@ -90,21 +95,21 @@ export const BrainHotspotOverlay = forwardRef<BrainHotspotOverlayHandle, BrainHo
               />
 
               <span
-                className={`font-mono-code inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] tracking-[0.14em] whitespace-nowrap uppercase backdrop-blur-md transition-all duration-300 ${
+                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] whitespace-nowrap backdrop-blur-md transition-all duration-300 ${
                   isActive
-                    ? 'bg-[#0E1012]/90 text-white'
-                    : 'border-white/14 bg-[#0E1012]/75 text-white/70 group-hover:border-white/35 group-hover:text-white'
+                    ? 'bg-[#0B0D0E]/92 text-[#F2F1ED]'
+                    : 'border-white/14 bg-[#0B0D0E]/75 text-white/70 group-hover:border-white/35 group-hover:text-white'
                 }`}
-                style={isActive ? { borderColor: `${r.accentHex}70` } : undefined}
+                style={isActive ? { borderColor: `${r.accentHex}75` } : undefined}
               >
-                <span style={{ color: isActive ? r.accentHex : 'rgba(255,255,255,0.6)' }}>
+                <span className="font-mono-code text-[10px]" style={{ color: isActive ? r.accentHex : 'rgba(255,255,255,0.55)' }}>
                   {r.code}
                 </span>
                 <span
                   className={`overflow-hidden transition-all duration-300 ${
                     isActive
-                      ? 'ml-1.5 max-w-[110px] opacity-100'
-                      : 'ml-0 max-w-0 opacity-0 group-hover:ml-1.5 group-hover:max-w-[110px] group-hover:opacity-100'
+                      ? 'ml-1.5 max-w-[120px] opacity-100'
+                      : 'ml-0 max-w-0 opacity-0 group-hover:ml-1.5 group-hover:max-w-[120px] group-hover:opacity-100'
                   }`}
                 >
                   {r.shortLabel}
