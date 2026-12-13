@@ -449,6 +449,9 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
   const ceramicDarkTint = new THREE.Color('#121418')
   const ceramicLightTint = new THREE.Color('#1e2228')
 
+  let helixPhase = 0
+  let beadPhase = 0
+
   const update: BiotechCapsuleRig['update'] = ({
     dt,
     timeSec,
@@ -467,7 +470,11 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
     // 3 parçaya ayrılan hassas Exploded CAD hareketi
     topAssembly.position.y = smoothE * 0.76
     bottomAssembly.position.y = -smoothE * 0.74
-    coreAssembly.rotation.y = timeSec * (0.3 + smoothE * 0.6) * releaseSpeed
+    // Monoton faz entegrasyonu: patlatma veya profil değişiminde asla hızlı sıçrayarak dönmez!
+    const motionFactor = timeSec > 0 ? 1 : 0
+    helixPhase += stepDt * (0.14 + smoothE * 0.12) * releaseSpeed * motionFactor
+    beadPhase += stepDt * 0.2 * releaseSpeed * motionFactor
+    coreAssembly.rotation.y = helixPhase
 
     glassRimMat.uniforms.uAccent.value.copy(accentColor)
     glassRimMat.uniforms.uLightBlend.value = lightBlend
@@ -492,17 +499,17 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
     const activeScaleBoost = 0.76 + dosageDensity * 0.34
     for (let i = 0; i < BEAD_COUNT; i++) {
       const b = beads[i]
-      const bobX = Math.sin(timeSec * 1.05 * releaseSpeed + b.phase) * 0.022
-      const bobY = Math.cos(timeSec * 0.9 * releaseSpeed + b.phase * 1.3) * 0.03
-      const bobZ = Math.sin(timeSec * 0.98 * releaseSpeed + b.phase * 0.7) * 0.022
+      const bobX = Math.sin(beadPhase * 1.9 + b.phase) * 0.02
+      const bobY = Math.cos(beadPhase * 1.6 + b.phase * 1.3) * 0.026
+      const bobZ = Math.sin(beadPhase * 1.75 + b.phase * 0.7) * 0.02
 
       const rx = b.restPos.x + bobX
       const ry = b.restPos.y + bobY
       const rz = b.restPos.z + bobZ
 
-      const spinAng = b.helixAngle + timeSec * 0.78 * releaseSpeed
+      const spinAng = b.helixAngle + beadPhase
       const hx = Math.cos(spinAng) * b.helixRadius
-      const hy = b.helixY + Math.sin(timeSec * 1.3 + b.phase) * 0.07
+      const hy = b.helixY + Math.sin(beadPhase * 2.1 + b.phase) * 0.055
       const hz = Math.sin(spinAng) * b.helixRadius
 
       tmpBeadTarget.set(
