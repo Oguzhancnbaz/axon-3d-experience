@@ -1,3 +1,5 @@
+https://axon-dist-amplify.amplify.app
+
 # AXON-01 — 20K 3D Anatomik Beyin & Sessiz Lüks Nöro-Mimari
 
 Sıfır statik görsel, sıfır `.glb` bağımlılığı ve sıfır ses/tıklama efekti gürültüsü olmadan; **OFF+BRAND (`landonorris.com`)** monokrom karbon + sıcak galeri kağıdı + tek spot volt (`#D2FF00`) tasarım dilini **20.000 GPU nöronlu 3D anatomik beyin** ve **patlatılmış CAD 3D biyo-kapsül** ile birleştiren etkileşimli web deneyimi.
