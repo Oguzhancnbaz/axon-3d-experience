@@ -1,12 +1,24 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
 import { ORDER, onFrame } from '../engine/ticker'
 import { OpticalGlassStage } from '../scene/OpticalGlassStage'
-import type { CortexStageState, ProjectedHotspot } from '../scene/OpticalGlassStage'
+import type {
+  CortexStageState,
+  ProjectedHotspot,
+  StagePerfSnapshot,
+} from '../scene/OpticalGlassStage'
 
 export interface OpticalStageHandle {
   orbitBrain: (deltaX: number, deltaY: number) => void
   flingCapsule: (deltaX: number, deltaY: number) => void
   snapLoopToHero: () => void
+  snapToState: (state: CortexStageState) => void
+  getPerfSnapshot: () => StagePerfSnapshot | null
+}
+
+declare global {
+  interface Window {
+    __AXON_GET_PERF__?: () => StagePerfSnapshot | null
+  }
 }
 
 interface OpticalStageCanvasProps {
@@ -40,6 +52,12 @@ export const OpticalStageCanvas = forwardRef<OpticalStageHandle, OpticalStageCan
       snapLoopToHero() {
         stageRef.current?.snapLoopToHero()
       },
+      snapToState(state) {
+        stageRef.current?.snapToState(state)
+      },
+      getPerfSnapshot() {
+        return stageRef.current?.getPerfSnapshot() ?? null
+      },
     }))
 
     useEffect(() => {
@@ -50,6 +68,7 @@ export const OpticalStageCanvas = forwardRef<OpticalStageHandle, OpticalStageCan
         hotspotsRef.current?.(pins)
       })
       stageRef.current = stage
+      window.__AXON_GET_PERF__ = () => stageRef.current?.getPerfSnapshot() ?? null
 
       let offFrame: (() => void) | undefined
       let cancelled = false
@@ -64,6 +83,7 @@ export const OpticalStageCanvas = forwardRef<OpticalStageHandle, OpticalStageCan
 
       return () => {
         cancelled = true
+        delete window.__AXON_GET_PERF__
         offFrame?.()
         stage.dispose()
         stageRef.current = null

@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { SITE_CONFIG } from '../content/projectConfig'
+import { buildFinaleSymbolClouds } from './symbolPointClouds'
+import type { FinaleSymbol } from './symbolPointClouds'
 
 export interface NeuralCortexUpdateParams {
   timeSec: number
@@ -10,6 +12,10 @@ export interface NeuralCortexUpdateParams {
   focusMix: number
   morphToHalo: number
   haloDisperse: number
+  /** Igloo tarzı 3D noktasal sembol hedefi ('brain' | 'question' | 'x' | 'instagram') */
+  finaleSymbol: FinaleSymbol
+  /** 0..1: Finale sembolünün ne kadar devrede olduğu (Hero/Atlas'ta 0 -> her zaman 3D Beyin) */
+  finaleSymbolMix: number
   accentColor: THREE.Color
   stimulusRate: number
   motionScale: number
@@ -253,8 +259,13 @@ export function createNeuralCortexRig(): NeuralCortexRig {
     }
   }
 
+  const symClouds = buildFinaleSymbolClouds(COUNT)
+
   const pointsGeo = new THREE.BufferGeometry()
   pointsGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+  pointsGeo.setAttribute('aSymQuestion', new THREE.BufferAttribute(symClouds.question, 3))
+  pointsGeo.setAttribute('aSymX', new THREE.BufferAttribute(symClouds.x, 3))
+  pointsGeo.setAttribute('aSymInsta', new THREE.BufferAttribute(symClouds.instagram, 3))
   pointsGeo.setAttribute('aOrbitSpec', new THREE.BufferAttribute(orbitSpec, 3))
   pointsGeo.setAttribute('aOrbitExtra', new THREE.BufferAttribute(orbitExtra, 3))
   pointsGeo.setAttribute('aRegion', new THREE.BufferAttribute(regions, 1))
@@ -271,13 +282,20 @@ export function createNeuralCortexRig(): NeuralCortexRig {
       uDisperse: { value: 0 },
       uFocusMix: { value: 0 },
       uActiveRegion: { value: 0 },
-      uAccent: { value: new THREE.Color('#D2FF00') },
+      uWBrain: { value: 1.0 },
+      uWQuestion: { value: 0.0 },
+      uWX: { value: 0.0 },
+      uWInsta: { value: 0.0 },
+      uAccent: { value: new THREE.Color('#89B8A0') },
       uStimulus: { value: 1.0 },
       uMotion: { value: 1.0 },
       uPointer: { value: new THREE.Vector3(0, 0, 10) },
       uPointerActive: { value: 0 },
     },
     vertexShader: /* glsl */ `
+      attribute vec3 aSymQuestion;
+      attribute vec3 aSymX;
+      attribute vec3 aSymInsta;
       attribute vec3 aOrbitSpec;
       attribute vec3 aOrbitExtra;
       attribute float aRegion;
@@ -289,6 +307,10 @@ export function createNeuralCortexRig(): NeuralCortexRig {
       uniform float uDisperse;
       uniform float uFocusMix;
       uniform float uActiveRegion;
+      uniform float uWBrain;
+      uniform float uWQuestion;
+      uniform float uWX;
+      uniform float uWInsta;
       uniform float uStimulus;
       uniform float uMotion;
       uniform vec3 uPointer;
@@ -339,15 +361,36 @@ export function createNeuralCortexRig(): NeuralCortexRig {
           orbPos = vec3(cos(orbAng) * orbR * 0.9, orbY, sin(orbAng) * orbR * 0.9);
         }
 
+        // Igloo tarzı 4 hedefli 3D noktasal heykel dönüşümü (Beyin <-> ? <-> 𝕏 <-> Instagram)
+        vec3 symPos =
+          position * uWBrain +
+          aSymQuestion * uWQuestion +
+          aSymX * uWX +
+          aSymInsta * uWInsta;
+
+        float symbolActive = clamp(1.0 - uWBrain, 0.0, 1.0);
+        float maxW = max(max(uWBrain, uWQuestion), max(uWX, uWInsta));
+        float transitionChaos = clamp((1.0 - maxW) * 1.9, 0.0, 1.0);
+        if (transitionChaos > 0.002) {
+          float swAng = transitionChaos * (1.75 + sin(phase * 3.1) * 0.65);
+          float sc = cos(swAng), ss = sin(swAng);
+          symPos.xz = mat2(sc, -ss, ss, sc) * symPos.xz;
+          symPos += vec3(
+            sin(phase * 4.7 + uTime * 2.0),
+            cos(phase * 3.9 - uTime * 1.7),
+            sin(phase * 5.3 + uTime * 1.5)
+          ) * (0.26 * transitionChaos);
+        }
+
         // Beyinden elipse geçerken sakin sinematik 3D girdap ara bükülmesi
         float vortexTwist = m * (1.0 - m) * 1.85;
         float vc = cos(vortexTwist), vs = sin(vortexTwist);
-        vec3 bPos = position;
+        vec3 bPos = symPos;
         bPos.xz = mat2(vc, -vs, vs, vc) * bPos.xz;
 
         vec3 pos = mix(bPos, orbPos, m);
 
-        float breath = sin(uTime * 0.45 * uMotion + phase) * 0.011;
+        float breath = sin(uTime * 0.45 * uMotion + phase) * mix(0.011, 0.0055, symbolActive);
         vec3 nDir = normalize(pos + vec3(0.0001));
         pos += nDir * breath;
 
@@ -375,14 +418,19 @@ export function createNeuralCortexRig(): NeuralCortexRig {
 
         float dist = max(1.2, -mvPos.z);
         float voltEnergy = clamp(
-          mix(wave * 0.75 + isTarget * uFocusMix * 0.85, orbitWave * 0.85 + aOrbitExtra.y * 0.45, m) +
-          ptrGlow * 0.5,
+          mix(
+            wave * 0.75 + isTarget * uFocusMix * 0.85 + symbolActive * 0.42 + transitionChaos * 0.35,
+            orbitWave * 0.85 + aOrbitExtra.y * 0.45,
+            m
+          ) + ptrGlow * 0.5,
           0.0,
           1.0
         );
 
-        float baseSize = (9.0 + fold * 9.8) * sizeScale;
-        float boost = 1.0 + mix(wave * 0.35, orbitWave * 0.45, m) + isTarget * uFocusMix * 0.18;
+        float brainPointSize = (9.0 + fold * 9.8) * sizeScale;
+        float symbolPointSize = (8.8 + sizeScale * 3.2);
+        float baseSize = mix(brainPointSize, symbolPointSize, symbolActive);
+        float boost = 1.0 + mix(wave * 0.35, orbitWave * 0.45, m) + isTarget * uFocusMix * 0.18 + transitionChaos * 0.16;
         float haloDamp = mix(1.0, 0.56 + aOrbitExtra.y * 0.16, m) * (1.0 - uDisperse * 0.5);
         gl_PointSize = clamp((baseSize * boost * haloDamp * uPixelRatio) / dist, 1.3, 18.5);
 
@@ -514,7 +562,7 @@ export function createNeuralCortexRig(): NeuralCortexRig {
       uMorph: { value: 0 },
       uFocusMix: { value: 0 },
       uActiveRegion: { value: 0 },
-      uAccent: { value: new THREE.Color('#D2FF00') },
+      uAccent: { value: new THREE.Color('#89B8A0') },
       uStimulus: { value: 1.0 },
       uMotion: { value: 1.0 },
     },
@@ -617,7 +665,7 @@ export function createNeuralCortexRig(): NeuralCortexRig {
       uMorph: { value: 0 },
       uDisperse: { value: 0 },
       uMotion: { value: 1.0 },
-      uAccent: { value: new THREE.Color('#D2FF00') },
+      uAccent: { value: new THREE.Color('#89B8A0') },
     },
     vertexShader: /* glsl */ `
       attribute vec3 aTrackMeta;
@@ -681,7 +729,7 @@ export function createNeuralCortexRig(): NeuralCortexRig {
   const beaconGeo = new THREE.TorusGeometry(0.13, 0.0038, 10, 56)
   const beaconInnerGeo = new THREE.SphereGeometry(0.022, 16, 16)
   const beaconMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color('#D2FF00'),
+    color: new THREE.Color('#89B8A0'),
     transparent: true,
     opacity: 0.75,
     blending: THREE.AdditiveBlending,
@@ -737,11 +785,33 @@ export function createNeuralCortexRig(): NeuralCortexRig {
 
   const curBeaconPos = new THREE.Vector3(...SITE_CONFIG.atlas.regions[0].focusCenter)
   const targetBeaconPos = new THREE.Vector3()
+  let wBrain = 1
+  let wQuestion = 0
+  let wX = 0
+  let wInsta = 0
 
   const update = (p: NeuralCortexUpdateParams) => {
     const dt = Math.min(0.05, Math.max(0.001, p.dt))
     const k = 1 - Math.exp(-5.5 * dt)
     const regIdx = Math.max(0, Math.min(SITE_CONFIG.atlas.regions.length - 1, Math.round(p.activeRegion)))
+
+    // Igloo tarzı 4 hedefli kesintisiz ağırlık sönümlemesi (yarıda hedef değişse bile 0 sıçrama!)
+    const symMix = Math.max(0, Math.min(1, p.finaleSymbolMix))
+    const tQuestion = p.finaleSymbol === 'question' ? symMix : 0
+    const tX = p.finaleSymbol === 'x' ? symMix : 0
+    const tInsta = p.finaleSymbol === 'instagram' ? symMix : 0
+    const tBrain = Math.max(0, 1 - (tQuestion + tX + tInsta))
+
+    wBrain = THREE.MathUtils.damp(wBrain, tBrain, 4.8, dt)
+    wQuestion = THREE.MathUtils.damp(wQuestion, tQuestion, 4.8, dt)
+    wX = THREE.MathUtils.damp(wX, tX, 4.8, dt)
+    wInsta = THREE.MathUtils.damp(wInsta, tInsta, 4.8, dt)
+    const wSum = Math.max(0.0001, wBrain + wQuestion + wX + wInsta)
+    const nBrain = wBrain / wSum
+    const nQuestion = wQuestion / wSum
+    const nX = wX / wSum
+    const nInsta = wInsta / wSum
+    const symbolActive = Math.max(0, Math.min(1, 1 - nBrain))
 
     const uP = pointsMat.uniforms
     uP.uTime.value = p.timeSec
@@ -750,15 +820,20 @@ export function createNeuralCortexRig(): NeuralCortexRig {
     uP.uDisperse.value = p.haloDisperse
     uP.uFocusMix.value = p.focusMix
     uP.uActiveRegion.value = regIdx
+    uP.uWBrain.value = nBrain
+    uP.uWQuestion.value = nQuestion
+    uP.uWX.value = nX
+    uP.uWInsta.value = nInsta
     uP.uAccent.value.copy(p.accentColor)
     uP.uStimulus.value = p.stimulusRate
     uP.uMotion.value = p.motionScale
     uP.uPointer.value.copy(p.pointerWorld)
     uP.uPointerActive.value = p.pointerActive
 
+    const brainShellHide = Math.min(1, Math.max(p.morphToHalo, symbolActive * 1.35))
     const uF = fiberMat.uniforms
     uF.uTime.value = p.timeSec
-    uF.uMorph.value = p.morphToHalo
+    uF.uMorph.value = brainShellHide
     uF.uFocusMix.value = p.focusMix
     uF.uActiveRegion.value = regIdx
     uF.uAccent.value.copy(p.accentColor)
@@ -778,7 +853,7 @@ export function createNeuralCortexRig(): NeuralCortexRig {
     curBeaconPos.lerp(targetBeaconPos, k)
     beaconGroup.position.copy(curBeaconPos)
 
-    const beaconVis = p.focusMix * (1 - Math.min(1, p.morphToHalo * 2.5))
+    const beaconVis = p.focusMix * (1 - Math.min(1, brainShellHide * 2.5))
     beaconGroup.visible = beaconVis > 0.03
     if (beaconGroup.visible) {
       const pulse = 1 + Math.sin(p.timeSec * 1.5 * p.stimulusRate) * 0.06
@@ -790,8 +865,8 @@ export function createNeuralCortexRig(): NeuralCortexRig {
       beaconCoreMat.opacity = beaconVis * 0.9
     }
 
-    innerGlowMat.uniforms.uOpacity.value = 0.055 * (1 - p.morphToHalo * 0.85)
-    innerGlowMesh.visible = p.morphToHalo < 0.92
+    innerGlowMat.uniforms.uOpacity.value = 0.055 * (1 - brainShellHide * 0.92)
+    innerGlowMesh.visible = brainShellHide < 0.92
   }
 
   const dispose = () => {

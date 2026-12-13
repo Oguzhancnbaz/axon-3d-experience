@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://synapse-atlas.example/sitemap.xml
+Sitemap: https://axon-01.example/sitemap.xml
