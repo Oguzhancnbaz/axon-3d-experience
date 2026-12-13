@@ -1,48 +1,46 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
 import { ORDER, onFrame } from '../engine/ticker'
 import { OpticalGlassStage } from '../scene/OpticalGlassStage'
-import type { PureStudioState } from '../scene/OpticalGlassStage'
+import type { CortexStageState, ProjectedHotspot } from '../scene/OpticalGlassStage'
 
 export interface OpticalStageHandle {
-  fireSynapseBurst: () => void
-  flingSynapse: (deltaX: number, deltaY: number) => void
-  blastPhysicsAtNdc: (ndcX: number, ndcY: number) => void
-  shakePhysics: () => void
+  orbitBrain: (deltaX: number, deltaY: number) => void
+  fireBrainShockAtNdc: (ndcX?: number, ndcY?: number) => void
   flingCapsule: (deltaX: number, deltaY: number) => void
 }
 
 interface OpticalStageCanvasProps {
-  stateRef: React.RefObject<PureStudioState>
+  stateRef: React.RefObject<CortexStageState>
   onReady?: () => void
+  onHotspots?: (pins: ReadonlyArray<ProjectedHotspot>) => void
 }
 
 /**
- * %100 Saf Kod, Sıfır PNG/JPG WebGL2 Stüdyo Tuvali:
- * Prosedürel 3D Optik Cam Sinaps + 44-Cisimli Fizik Havuzu + 3D Cam-Titanyum Kapsül.
+ * %100 Saf Kod, Sıfır Statik Görsel WebGL2 3D Tuvali:
+ * 18.000 GPU GLSL Anatomik Beyin + 380 Akson Fiberi + 3D Anodize Titanyum & Cam Kapsül.
  * Tüm kareler yalnızca Tempus v1 tek RAF döngüsünden çizilir (AGENTS.md).
  */
 export const OpticalStageCanvas = forwardRef<OpticalStageHandle, OpticalStageCanvasProps>(
-  function OpticalStageCanvas({ stateRef, onReady }, ref) {
+  function OpticalStageCanvas({ stateRef, onReady, onHotspots }, ref) {
     const canvasRef = useRef<HTMLCanvasElement>(null)
     const stageRef = useRef<OpticalGlassStage | null>(null)
     const readyRef = useRef(onReady)
+    const hotspotsRef = useRef(onHotspots)
 
     useEffect(() => {
       readyRef.current = onReady
     }, [onReady])
 
+    useEffect(() => {
+      hotspotsRef.current = onHotspots
+    }, [onHotspots])
+
     useImperativeHandle(ref, () => ({
-      fireSynapseBurst() {
-        stageRef.current?.fireSynapseBurst()
+      orbitBrain(deltaX, deltaY) {
+        stageRef.current?.orbitBrain(deltaX, deltaY)
       },
-      flingSynapse(deltaX, deltaY) {
-        stageRef.current?.flingSynapse(deltaX, deltaY)
-      },
-      blastPhysicsAtNdc(ndcX, ndcY) {
-        stageRef.current?.blastPhysicsAtNdc(ndcX, ndcY)
-      },
-      shakePhysics() {
-        stageRef.current?.shakePhysics()
+      fireBrainShockAtNdc(ndcX, ndcY) {
+        stageRef.current?.fireBrainShockAtNdc(ndcX, ndcY)
       },
       flingCapsule(deltaX, deltaY) {
         stageRef.current?.flingCapsule(deltaX, deltaY)
@@ -53,7 +51,9 @@ export const OpticalStageCanvas = forwardRef<OpticalStageHandle, OpticalStageCan
       const canvas = canvasRef.current
       if (!canvas) return
 
-      const stage = new OpticalGlassStage(canvas)
+      const stage = new OpticalGlassStage(canvas, (pins) => {
+        hotspotsRef.current?.(pins)
+      })
       stageRef.current = stage
 
       let offFrame: (() => void) | undefined
