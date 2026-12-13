@@ -955,7 +955,7 @@ export class OpticalGlassStage {
       this.capVelX *= Math.exp(-4.2 * dt)
 
       const baseCapScale =
-        (isNarrow ? 0.5 : 0.9) * (1 - this.capExplode * (isNarrow ? 0.27 : 0.14))
+        (isNarrow ? 0.5 : 0.88) * (1 - this.capExplode * (isNarrow ? 0.26 : 0.21))
       const birthEase = smoothstep(0, 1, this.capBirth)
       const targetCapScale = baseCapScale * (0.68 + 0.32 * birthEase)
       const exitLiftY = capExitEase * 2.15
@@ -1015,6 +1015,8 @@ export class OpticalGlassStage {
           releaseSpeed: profile.releaseSpeed,
           pointerLocal: this.tmpLocal,
           spinKick: Math.hypot(this.capVelX, this.capVelY),
+          tiltX: this.capRot.x,
+          tiltZ: this.capRot.z,
           assemble: this.capBirth,
         })
       }
