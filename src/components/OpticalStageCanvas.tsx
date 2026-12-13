@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
 import { ORDER, onFrame } from '../engine/ticker'
 import { OpticalGlassStage } from '../scene/OpticalGlassStage'
+import { InkStage } from '../scene/InkStage'
 import type { PureStudioState } from '../scene/OpticalGlassStage'
 
 export interface OpticalStageHandle {
@@ -24,7 +25,7 @@ interface OpticalStageCanvasProps {
 export const OpticalStageCanvas = forwardRef<OpticalStageHandle, OpticalStageCanvasProps>(
   function OpticalStageCanvas({ stateRef, onReady }, ref) {
     const canvasRef = useRef<HTMLCanvasElement>(null)
-    const stageRef = useRef<OpticalGlassStage | null>(null)
+    const stageRef = useRef<OpticalGlassStage | InkStage | null>(null)
     const readyRef = useRef(onReady)
 
     useEffect(() => {
@@ -53,7 +54,9 @@ export const OpticalStageCanvas = forwardRef<OpticalStageHandle, OpticalStageCan
       const canvas = canvasRef.current
       if (!canvas) return
 
-      const stage = new OpticalGlassStage(canvas)
+      const stage = canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'high-performance' })
+        ? new OpticalGlassStage(canvas)
+        : new InkStage(canvas)
       stageRef.current = stage
 
       let offFrame: (() => void) | undefined

@@ -40,11 +40,11 @@ export const SITE_CONFIG = {
   ],
 
   hero: {
-    eyebrow: 'AXON-01 · %100 Saf Kod 3D Nöro-Mimari',
+    eyebrow: 'AXON–01   /   Etkileşimli sinaps',
     line1: 'Düşünce',
     line2Prefix: 'artık',
-    line2Paren: '(canlı)',
-    lead: 'Sıfır statik görsel. Soldaki 3D optik cam sinapsı fareyle tutup çevirebilir, imleci plazma arklarına yaklaştırabilir veya tıklayarak nörotransmitter fırtınası başlatabilirsin.',
+    line2Paren: 'canlı.',
+    lead: 'Bir sinyalin iki hücre arasındaki yolculuğunu keşfet. Sinapsı döndür, bir enerji darbesi gönder ve bağlantının nasıl değiştiğini izle.',
     primaryCta: 'Mekanizmayı izle',
     secondaryCta: 'Fizik alanına atla',
   },

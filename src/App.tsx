@@ -7,6 +7,7 @@ import { SITE_CONFIG } from './content/projectConfig'
 import { createMotion } from './engine/motion'
 import type { Motion } from './engine/motion'
 import { soundEngine } from './engine/sound'
+import Portal from './Portal'
 import { ORDER, onFrame } from './engine/ticker'
 import type { OpticalStageHandle } from './components/OpticalStageCanvas'
 import type {
@@ -43,7 +44,7 @@ const CAPSULE_SWATCHES: Array<{ id: CapsuleSurfaceTheme; label: string; dotClass
    ========================================================================= */
 type RGB = [number, number, number]
 
-const PEARL: RGB = [245, 245, 247]
+const PEARL: RGB = [240, 246, 253]
 const ABYSS: RGB = [4, 10, 18]
 const INK: RGB = [5, 7, 11]
 const THEME_BG: Record<CapsuleSurfaceTheme, RGB> = {
@@ -51,7 +52,7 @@ const THEME_BG: Record<CapsuleSurfaceTheme, RGB> = {
   obsidian: [9, 12, 18],
   sapphire: [8, 26, 44],
 }
-const FG_ON_LIGHT = { fg: [29, 29, 31], soft: [72, 72, 77], muted: [110, 110, 115] } as const
+const FG_ON_LIGHT = { fg: [10, 25, 53], soft: [55, 74, 100], muted: [82, 101, 126] } as const
 const FG_ON_DARK = { fg: [245, 245, 247], soft: [196, 204, 214], muted: [152, 162, 179] } as const
 
 function mixRgb(a: ReadonlyArray<number>, b: ReadonlyArray<number>, t: number): RGB {
@@ -171,7 +172,7 @@ export function App() {
       const k = 1 - Math.exp(-6 * dt)
       const s = stageStateRef.current
 
-      const tDark = s.opticsDarkBlend * (1 - s.physicsBlend)
+      const tDark = 1 - s.physicsBlend
       const tCap = s.capsuleBlend * (1 - Math.min(1, s.finaleBlend * 1.35))
       sm.dark += (tDark - sm.dark) * k
       sm.cap += (tCap - sm.cap) * k
@@ -465,6 +466,7 @@ export function App() {
         </Suspense>
       </div>
 
+      <Portal audio={audioOn} toggle={handleToggleAudio} jump={handleJump} motion={motionEnabled} />
       <TimelineRuler progressRef={totalProgressRef} darkSurface={darkChrome} />
 
       <div
@@ -485,7 +487,7 @@ export function App() {
               e.preventDefault()
               handleJump('#hero')
             }}
-            className="inline-flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.03em]"
+            className="inline-flex items-center gap-2 text-2xl font-bold tracking-[-0.065em]"
           >
             <span
               aria-hidden="true"
@@ -522,12 +524,9 @@ export function App() {
               aria-pressed={audioOn}
               className="nav-pill-link hidden cursor-pointer gap-2 sm:inline-flex"
             >
-              <span
-                aria-hidden="true"
-                className={`h-1.5 w-1.5 rounded-full transition-colors ${
-                  audioOn ? 'bg-[#3AB8CF]' : 'dot-fg'
-                }`}
-              />
+              <svg aria-hidden="true" width="19" height="18" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+                <path d="M2 7v4 M6 4v10 M10 2v14 M14 5v8 M18 7v4" />
+              </svg>
               <span>{audioOn ? 'Ses açık' : 'Ses'}</span>
             </button>
 
@@ -580,21 +579,19 @@ export function App() {
             PERDE 1 · AÇILIŞ — 3D cam sinaps: tut-çevir, tıkla-ateşle
            ===================================================================== */}
         <section
-          id="hero"
+          id="intro"
           onPointerDown={handleSynapseDown}
           onPointerMove={handleSynapseMove}
           onPointerUp={handleSynapseUp}
           onPointerLeave={() => {
             synapseDragRef.current.active = false
           }}
-          className="c-fg relative flex min-h-[108svh] cursor-grab select-none items-center px-6 pt-28 pb-20 active:cursor-grabbing md:px-12"
+          className="c-fg relative flex min-h-svh cursor-grab select-none items-center px-6 pt-[52svh] pb-20 active:cursor-grabbing md:px-10 md:pt-24 lg:px-14"
         >
-          <div className="relative mx-auto grid w-full max-w-[1340px] items-center gap-8 lg:grid-cols-12">
-            <div className="hidden lg:col-span-6 lg:block" aria-hidden="true" />
-
-            <div className="lg:col-span-6">
+          <div className="relative mx-auto flex w-full max-w-[1440px] justify-center md:justify-end">
+            <div className="intro-copy w-full text-center md:w-[46%] md:text-left">
               <Reveal delay={300}>
-                <p className="c-muted text-xs font-medium tracking-[-0.01em]">
+                <p className="signal-label font-mono-code">
                   {SITE_CONFIG.hero.eyebrow}
                 </p>
               </Reveal>
@@ -602,24 +599,24 @@ export function App() {
               <RevealLines
                 as="h1"
                 delay={380}
-                className="font-display mt-4 text-[clamp(3.2rem,6.4vw,6.1rem)] leading-[0.91] font-normal"
+                className="font-display mt-5 text-[clamp(3.2rem,14vw,5rem)] leading-[1.04] font-medium md:text-[min(8vw,14svh,8rem)]"
                 lines={[
                   SITE_CONFIG.hero.line1,
                   <>
                     {SITE_CONFIG.hero.line2Prefix}{' '}
-                    <span className="c-muted">{SITE_CONFIG.hero.line2Paren}</span>
+                    <span className="signal-word">{SITE_CONFIG.hero.line2Paren}</span>
                   </>,
                 ]}
               />
 
               <Reveal delay={640}>
-                <p className="c-soft mt-7 max-w-md text-[15px] leading-relaxed md:ml-16 md:text-base">
+                <p className="c-soft mx-auto mt-6 max-w-[26rem] text-[15px] leading-relaxed text-pretty md:mx-0 lg:text-base">
                   {SITE_CONFIG.hero.lead}
                 </p>
               </Reveal>
 
               <Reveal delay={760}>
-                <div className="mt-8 flex flex-wrap items-center gap-5 md:ml-16">
+                <div className="intro-actions mt-7 flex flex-wrap items-center justify-center gap-3 md:justify-start">
                   <button
                     type="button"
                     onClick={() => handleJump('#mechanism')}
@@ -634,8 +631,9 @@ export function App() {
                       stageRef.current?.fireSynapseBurst()
                       soundEngine.playPulse(0)
                     }}
-                    className="c-fg cursor-pointer text-sm font-medium underline decoration-current/25 underline-offset-4 transition-colors hover:decoration-current"
+                    className="c-fg b-line inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 text-sm font-medium"
                   >
+                    <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d="M0 10h5l3-8 4 16 3-8h5"/></svg>
                     Sinapsı ateşle
                   </button>
                 </div>
@@ -644,7 +642,7 @@ export function App() {
           </div>
 
           <div className="c-muted pointer-events-none absolute right-6 bottom-8 left-6 mx-auto flex max-w-[1340px] items-center justify-between text-xs md:right-12 md:left-12">
-            <span>3D cam sinapsı tutup çevir · tıklayınca darbe yay</span>
+            <span className="inline-flex items-center gap-2"><svg width="22" height="20" viewBox="0 0 22 20" fill="none" stroke="currentColor" aria-hidden="true"><ellipse cx="11" cy="10" rx="10" ry="5"/><circle cx="11" cy="10" r="2" fill="currentColor"/></svg>Sürükle ve döndür</span>
             <span>Aşağı kaydır ↓</span>
           </div>
         </section>
