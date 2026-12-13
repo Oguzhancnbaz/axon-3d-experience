@@ -40,6 +40,12 @@ function fmt(c: ReadonlyArray<number>): string {
   return `${Math.round(c[0])} ${Math.round(c[1])} ${Math.round(c[2])}`
 }
 
+function hexToRgb(hex: string): RGB {
+  const clean = hex.replace('#', '')
+  const num = Number.parseInt(clean, 16)
+  return [(num >> 16) & 255, (num >> 8) & 255, num & 255]
+}
+
 export function App() {
   const [mountStage, setMountStage] = useState(false)
   const [stageReady, setStageReady] = useState(false)
@@ -132,11 +138,19 @@ export function App() {
     let lastKey = ''
     let lastDark = true
     let lastPctText = ''
+    const smAccent: RGB = [0, 229, 255]
 
     const off = onFrame(({ time, deltaTime }) => {
       const dt = Math.min(0.05, Math.max(0.001, deltaTime / 1000))
       const k = 1 - Math.exp(-6.5 * dt)
       const s = stageStateRef.current
+
+      // Aktif lob/kapsül vurgu rengini CSS --accent-rgb değişkeniyle senkronla (HUD panel kenarları 3D ile bütünleşir)
+      const regHex = SITE_CONFIG.atlas.regions[s.activeRegion]?.accentHex ?? '#00E5FF'
+      const profHex =
+        SITE_CONFIG.capsule.profiles.find((p) => p.id === s.capsuleProfile)?.accentHex ?? '#00E5FF'
+      const targetAcc = hexToRgb(s.capsuleBlend > 0.5 && s.finaleBlend < 0.3 ? profHex : regHex)
+      for (let i = 0; i < 3; i++) smAccent[i] += (targetAcc[i] - smAccent[i]) * k
 
       // Canlı üst bar FFT ses çubukları & kaydırma yüzdesi (0 React re-render)
       const pctStr = `${String(Math.round(totalProgressRef.current * 100)).padStart(2, '0')}%`
@@ -171,13 +185,14 @@ export function App() {
       const soft = mixRgb(FG_DARK.soft, FG_LIGHT.soft, tf)
       const muted = mixRgb(FG_DARK.muted, FG_LIGHT.muted, tf)
 
-      const key = `${fmt(bg)}|${fmt(fg)}`
+      const key = `${fmt(bg)}|${fmt(fg)}|${fmt(smAccent)}`
       if (key !== lastKey) {
         lastKey = key
         root.style.setProperty('--bg-rgb', fmt(bg))
         root.style.setProperty('--fg-rgb', fmt(fg))
         root.style.setProperty('--soft-rgb', fmt(soft))
         root.style.setProperty('--muted-rgb', fmt(muted))
+        root.style.setProperty('--accent-rgb', fmt(smAccent))
       }
 
       const isDark = t < 0.5
@@ -498,12 +513,13 @@ export function App() {
             ))}
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={handleToggleAudio}
               aria-pressed={audioOn}
-              className="nav-link hidden cursor-pointer sm:inline-flex"
+              aria-label={audioOn ? 'Sesi kapat' : 'Canlı FFT sesini aç'}
+              className="nav-link inline-flex cursor-pointer"
             >
               <span aria-hidden="true" className="flex h-3.5 items-end gap-[2px]">
                 {[0, 1, 2].map((b) => (
@@ -523,13 +539,15 @@ export function App() {
                   />
                 ))}
               </span>
-              <span className="font-mono-code text-[11px]">{audioOn ? 'FFT · CANLI' : 'SES [M]'}</span>
+              <span className="font-mono-code hidden text-[11px] sm:inline">
+                {audioOn ? 'FFT · CANLI' : 'SES [M]'}
+              </span>
             </button>
 
             <button
               type="button"
               onClick={() => handleJump('#atlas')}
-              className="btn-primary-world cursor-pointer px-4 py-2"
+              className="btn-primary-world cursor-pointer px-3.5 py-2 sm:px-4"
             >
               <span>Atlas</span>
               <span aria-hidden="true">↗</span>
@@ -585,68 +603,71 @@ export function App() {
           onPointerLeave={() => {
             brainDragRef.current.active = false
           }}
-          className="c-fg relative flex min-h-svh cursor-grab select-none items-end px-6 pt-32 pb-20 active:cursor-grabbing md:px-12 lg:items-center lg:pt-28"
+          className="c-fg relative flex min-h-svh cursor-grab select-none flex-col justify-end pt-24 pb-12 active:cursor-grabbing lg:flex-row lg:items-center lg:px-12 lg:pt-28 lg:pb-20"
         >
-          <div className="mx-auto grid w-full max-w-[1380px] items-center gap-8 lg:grid-cols-12">
-            <div className="rounded-3xl bg-[#05060A]/60 p-5 backdrop-blur-md lg:col-span-6 lg:rounded-none lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
-              <Reveal delay={180}>
-                <p className="font-mono-code text-[11px] tracking-[0.2em] text-[#00E5FF] uppercase">
-                  {SITE_CONFIG.hero.indexTag}
-                </p>
-              </Reveal>
+          {/* Mobilde 3D beynin altından yumuşak yükselen kesintisiz kontrast perdesi (kutu çerçeve yok) */}
+          <div className="mobile-scrim w-full px-6 pt-16 pb-4 lg:bg-none lg:p-0">
+            <div className="mx-auto grid w-full max-w-[1380px] items-center gap-8 lg:grid-cols-12">
+              <div className="lg:col-span-6">
+                <Reveal delay={180}>
+                  <p className="font-mono-code text-[10px] tracking-[0.2em] text-[#00E5FF] uppercase sm:text-[11px]">
+                    {SITE_CONFIG.hero.indexTag}
+                  </p>
+                </Reveal>
 
-              <RevealLines
-                as="h1"
-                delay={260}
-                className="font-display mt-5 text-[clamp(3.1rem,6.9vw,6.4rem)] leading-[0.88] font-semibold tracking-[-0.05em]"
-                lines={[
-                  SITE_CONFIG.hero.lines[0],
-                  SITE_CONFIG.hero.lines[1],
-                  <span key="h3" className="text-white/45">
-                    {SITE_CONFIG.hero.lines[2]}
-                  </span>,
-                ]}
-              />
+                <RevealLines
+                  as="h1"
+                  delay={260}
+                  className="font-display mt-4 text-[clamp(2.75rem,11vw,6.4rem)] leading-[0.88] font-semibold tracking-[-0.05em] lg:mt-5 lg:text-[clamp(3.1rem,6.9vw,6.4rem)]"
+                  lines={[
+                    SITE_CONFIG.hero.lines[0],
+                    SITE_CONFIG.hero.lines[1],
+                    <span key="h3" className="text-white/45">
+                      {SITE_CONFIG.hero.lines[2]}
+                    </span>,
+                  ]}
+                />
 
-              <Reveal delay={500}>
-                <p className="c-soft mt-7 max-w-md text-[15px] leading-relaxed md:text-base">
-                  {SITE_CONFIG.hero.lead}
-                </p>
-              </Reveal>
+                <Reveal delay={500}>
+                  <p className="c-soft mt-5 max-w-md text-[14px] leading-relaxed sm:text-[15px] lg:mt-7 lg:text-base">
+                    {SITE_CONFIG.hero.lead}
+                  </p>
+                </Reveal>
 
-              <Reveal delay={620}>
-                <div className="mt-9 flex flex-wrap items-center gap-3.5">
-                  <button
-                    type="button"
-                    onClick={() => handleJump('#atlas')}
-                    className="btn-primary-world cursor-pointer px-6 py-3.5"
-                  >
-                    <span>{SITE_CONFIG.hero.primaryCta}</span>
-                    <span aria-hidden="true">→</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      stageRef.current?.fireBrainShockAtNdc(0.25, 0)
-                      soundEngine.playPulse(0)
-                    }}
-                    className="btn-ghost-world cursor-pointer px-5 py-3.5"
-                  >
-                    <span>{SITE_CONFIG.hero.secondaryCta}</span>
-                    <span aria-hidden="true" className="text-[#00E5FF]">
-                      ✦
-                    </span>
-                  </button>
-                </div>
-              </Reveal>
+                <Reveal delay={620}>
+                  <div className="mt-7 flex flex-wrap items-center gap-2.5 sm:gap-3 lg:mt-9 lg:gap-3.5">
+                    <button
+                      type="button"
+                      onClick={() => handleJump('#atlas')}
+                      className="btn-primary-world cursor-pointer px-4 py-3 text-[11px] whitespace-nowrap sm:px-6 sm:py-3.5 sm:text-xs"
+                    >
+                      <span>{SITE_CONFIG.hero.primaryCta}</span>
+                      <span aria-hidden="true">→</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        stageRef.current?.fireBrainShockAtNdc(0.25, 0)
+                        soundEngine.playPulse(0)
+                      }}
+                      className="btn-ghost-world cursor-pointer px-4 py-3 text-[11px] whitespace-nowrap sm:px-5 sm:py-3.5 sm:text-xs"
+                    >
+                      <span>{SITE_CONFIG.hero.secondaryCta}</span>
+                      <span aria-hidden="true" className="text-[#00E5FF]">
+                        ✦
+                      </span>
+                    </button>
+                  </div>
+                </Reveal>
+              </div>
+
+              <div className="hidden lg:col-span-6 lg:block" aria-hidden="true" />
             </div>
-
-            <div className="hidden lg:col-span-6 lg:block" aria-hidden="true" />
           </div>
 
-          <div className="font-mono-code c-muted pointer-events-none absolute right-6 bottom-7 left-6 mx-auto flex max-w-[1380px] items-center justify-between text-[10px] tracking-[0.18em] uppercase md:right-12 md:left-12">
+          <div className="font-mono-code c-muted pointer-events-none hidden right-6 bottom-7 left-6 mx-auto max-w-[1380px] items-center justify-between text-[10px] tracking-[0.18em] uppercase lg:absolute lg:right-12 lg:left-12 lg:flex">
             <span>{SITE_CONFIG.hero.bottomLeft}</span>
-            <span className="hidden sm:inline">{SITE_CONFIG.hero.bottomRight}</span>
+            <span>{SITE_CONFIG.hero.bottomRight}</span>
           </div>
         </section>
 
@@ -663,16 +684,16 @@ export function App() {
           onPointerLeave={() => {
             brainDragRef.current.active = false
           }}
-          className="c-fg relative min-h-[160svh] cursor-grab select-none px-6 active:cursor-grabbing md:px-12"
+          className="c-fg relative cursor-grab select-none px-5 pt-24 pb-16 active:cursor-grabbing md:px-12 lg:min-h-[160svh] lg:py-0"
         >
-          <div className="sticky top-0 flex h-svh flex-col justify-between pt-22 pb-6 md:pt-24 md:pb-8">
+          <div className="flex flex-col justify-between gap-4 lg:sticky lg:top-0 lg:h-svh lg:pt-24 lg:pb-8">
             {/* Üst Başlık Şeridi */}
             <div className="pointer-events-none mx-auto flex w-full max-w-[1380px] items-end justify-between gap-6">
               <div>
-                <p className="font-mono-code text-[11px] tracking-[0.2em] text-[#00E5FF] uppercase">
+                <p className="font-mono-code text-[10px] tracking-[0.2em] text-[#00E5FF] uppercase sm:text-[11px]">
                   {SITE_CONFIG.atlas.indexTag}
                 </p>
-                <h2 className="font-display mt-2 text-[clamp(1.85rem,3.4vw,3.1rem)] leading-[0.94] font-semibold">
+                <h2 className="font-display mt-1.5 text-[clamp(1.75rem,4.5vw,3.1rem)] leading-[0.94] font-semibold">
                   {SITE_CONFIG.atlas.title}
                 </h2>
               </div>
@@ -681,18 +702,51 @@ export function App() {
               </p>
             </div>
 
+            {/* Mobilde 3D beynin engelsiz dönüp parlaması için açık izleme penceresi */}
+            <div aria-hidden="true" className="h-[26svh] shrink-0 lg:hidden" />
+
+            {/* Mobilde başparmak erişimli hızlı lob seçici (masaüstünde en altta gösterilir) */}
+            <div className="mx-auto w-full max-w-[1380px] lg:hidden">
+              <div className="hud-dock no-scrollbar flex flex-nowrap items-center gap-1 overflow-x-auto rounded-full p-1.5">
+                {SITE_CONFIG.atlas.regions.map((r, idx) => {
+                  const active = idx === activeRegion
+                  return (
+                    <button
+                      key={`mob-${r.code}`}
+                      type="button"
+                      onClick={() => handleSelectRegion(idx)}
+                      className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-all ${
+                        active
+                          ? 'bg-white text-[#05060A]'
+                          : 'text-white/65 hover:bg-white/8 hover:text-white'
+                      }`}
+                    >
+                      <span
+                        className={`font-mono-code text-[10px] ${
+                          active ? 'text-[#05060A]/65' : 'text-white/40'
+                        }`}
+                      >
+                        {r.code}
+                      </span>
+                      <span>{r.shortLabel}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
             {/* Orta Alan: Sol 3D Beyin Boşluğu + Sağ Canlı Telemetri & Simülasyon Paneli */}
             <div className="mx-auto grid w-full max-w-[1380px] items-center gap-6 lg:grid-cols-12">
               <div className="hidden lg:col-span-7 lg:block" aria-hidden="true" />
 
-              <aside className="hud-panel rounded-2xl p-5 md:p-6 lg:col-span-5">
-                <div className="flex items-center justify-between gap-3">
+              <aside className="hud-panel rounded-2xl p-4 sm:p-5 md:p-6 lg:col-span-5">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                   <span
-                    className="font-mono-code inline-flex items-center gap-2 text-[11px] tracking-[0.16em] uppercase"
+                    className="font-mono-code inline-flex items-center gap-2 text-[10px] tracking-[0.15em] whitespace-nowrap uppercase sm:text-[11px]"
                     style={{ color: currentRegion.accentHex }}
                   >
                     <span
-                      className="h-2 w-2 rounded-full"
+                      className="h-2 w-2 shrink-0 rounded-full"
                       style={{
                         backgroundColor: currentRegion.accentHex,
                         boxShadow: `0 0 12px ${currentRegion.accentHex}`,
@@ -700,7 +754,7 @@ export function App() {
                     />
                     [[ {currentRegion.code} / 05 ]] · {currentRegion.bandLabel}
                   </span>
-                  <span className="font-mono-code text-[10px] tracking-[0.14em] text-white/45 uppercase">
+                  <span className="font-mono-code text-[10px] tracking-[0.12em] whitespace-nowrap text-white/45 uppercase">
                     {currentRegion.lobeTag}
                   </span>
                 </div>
@@ -799,9 +853,9 @@ export function App() {
               </aside>
             </div>
 
-            {/* Alt Bölge Seçici HUD Çubuğu (Tek satır kaydırılabilir şerit — mobilde taşmaz/sarmaz) */}
-            <div className="mx-auto flex w-full max-w-[1380px] items-center justify-between gap-3">
-              <div className="hud-dock inline-flex max-w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-full p-1.5">
+            {/* Masaüstü Alt Bölge Seçici HUD Çubuğu (mobilde kartın üstünde tek şerit olarak yer alır) */}
+            <div className="mx-auto hidden w-full max-w-[1380px] items-center justify-between gap-3 lg:flex">
+              <div className="hud-dock no-scrollbar inline-flex max-w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-full p-1.5">
                 <button
                   type="button"
                   aria-label="Önceki bölge"
@@ -937,14 +991,14 @@ export function App() {
               </Reveal>
             </div>
 
-            {/* 3-Vuruşlu CAD Patlatma Akışı (Sağ/Sol Dönüşümlü 3D Kapsül Koreografisi — sıfır boş kart) */}
-            <div className="mt-12 space-y-12">
+            {/* 3-Vuruşlu CAD Patlatma Akışı (Mobilde üst 3D penceresi açık kalır, masaüstünde sağ/sol dönüşümlü) */}
+            <div className="mt-8 space-y-10 lg:mt-12 lg:space-y-12">
               {SITE_CONFIG.capsule.beats.map((beat) => {
                 const isRight = beat.align === 'right'
                 return (
                   <article
                     key={beat.code}
-                    className="grid min-h-[84svh] items-center gap-8 pt-24 pb-10 lg:grid-cols-12"
+                    className="grid items-end gap-8 pt-[34svh] pb-6 lg:min-h-[84svh] lg:grid-cols-12 lg:items-center lg:pt-24 lg:pb-10"
                   >
                     <div
                       className={`hud-panel rounded-2xl p-6 md:p-8 lg:col-span-5 ${
@@ -1068,7 +1122,7 @@ export function App() {
               </div>
             </div>
 
-            {/* Lusion Tarzı İnce Çizgili Etkileşimli Mimari Satırlar */}
+            {/* Lusion Tarzı İnce Çizgili Etkileşimli Mimari Satırlar (Masaüstü, Tablet & Mobil sıfır kırılma!) */}
             <div className="mt-4 divide-y b-line border-b">
               {SITE_CONFIG.manifesto.rows.map((row, idx) => {
                 const isOpen = hoveredArchIdx === idx
@@ -1082,28 +1136,37 @@ export function App() {
                       setHoveredArchIdx(idx)
                       soundEngine.playHover()
                     }}
-                    className="group block w-full cursor-pointer py-7 text-left transition-colors"
+                    className="group block w-full cursor-pointer py-6 text-left transition-colors md:py-7"
                   >
-                    <div className="grid items-center gap-4 md:grid-cols-12">
-                      <div className="font-mono-code c-muted text-xs tracking-[0.18em] md:col-span-1">
-                        [[ {row.code} ]]
+                    <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-6 lg:gap-8">
+                      {/* Üst mobil şeridi: [[ 01 ]] sol + metrik sağ; masaüstünde tek satır sabit genişlik */}
+                      <div className="flex items-center justify-between md:w-20 md:shrink-0">
+                        <span className="font-mono-code c-muted text-xs tracking-[0.16em] whitespace-nowrap">
+                          [[ {row.code} ]]
+                        </span>
+                        <span className="font-display text-2xl font-semibold tabular-nums md:hidden">
+                          {row.metric}
+                        </span>
                       </div>
-                      <div className="md:col-span-6">
-                        <div className="font-display text-2xl font-semibold tracking-[-0.03em] transition-transform duration-300 group-hover:translate-x-2 md:text-3xl">
+
+                      <div className="min-w-0 flex-1">
+                        <div className="font-display text-xl font-semibold tracking-[-0.03em] transition-transform duration-300 group-hover:translate-x-1.5 sm:text-2xl lg:text-3xl">
                           {row.title}
                         </div>
                         <p
-                          className={`c-soft mt-2 max-w-xl text-sm leading-relaxed transition-opacity duration-300 ${
-                            isOpen ? 'opacity-100' : 'opacity-65'
+                          className={`c-soft mt-1.5 max-w-xl text-[13px] leading-relaxed transition-opacity duration-300 sm:text-sm ${
+                            isOpen ? 'opacity-100' : 'opacity-70'
                           }`}
                         >
                           {row.detail}
                         </p>
                       </div>
-                      <div className="font-mono-code c-muted text-[11px] tracking-[0.16em] uppercase md:col-span-3">
+
+                      <div className="font-mono-code c-muted text-[10px] tracking-[0.15em] whitespace-nowrap uppercase sm:text-[11px] md:shrink-0 lg:w-52 lg:text-right">
                         {row.tag}
                       </div>
-                      <div className="font-display text-3xl font-semibold tabular-nums md:col-span-2 md:text-right md:text-4xl">
+
+                      <div className="font-display hidden shrink-0 text-right text-3xl font-semibold tabular-nums md:block md:w-28 lg:w-32 lg:text-4xl">
                         {row.metric}
                       </div>
                     </div>
@@ -1127,7 +1190,7 @@ export function App() {
           onPointerLeave={() => {
             brainDragRef.current.active = false
           }}
-          className="c-fg relative flex min-h-[92svh] flex-col justify-between px-6 pt-28 pb-10 md:px-12 md:pt-36"
+          className="c-fg relative flex min-h-[92svh] flex-col justify-between px-6 pt-[32svh] pb-10 md:px-12 lg:pt-36"
         >
           <div className="mx-auto grid w-full max-w-[1380px] items-end gap-12 lg:grid-cols-12">
             <div className="lg:col-span-7">
