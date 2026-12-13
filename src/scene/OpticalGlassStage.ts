@@ -385,16 +385,23 @@ export class OpticalGlassStage {
     const manifestoClean = clamp01(this.curManifesto) * clamp01(1 - this.curFinale * 1.75)
     const lightSurface = smoothstep(0.18, 0.82, manifestoClean)
 
-    // 1A. Lusion Tarzı Kaydırmayla Çizilen 3D Uzamsal Sinaptik Şerit (Beyaz Bölümde)
-    const conduitVis = smoothstep(0.14, 0.58, manifestoClean)
-    const conduitHead = clamp01(0.16 + this.curManifestoProg * 0.84) * smoothstep(0.05, 0.34, this.curManifesto)
-    const conduitTail = smoothstep(0.04, 0.82, this.curFinale)
+    // 1A. Lusion Tarzı Kaydırmayla Çizilen 3D Uzamsal Sinaptik Akson Şeridi (Beyaz Bölüm -> Finale Beyin Sapı Birleşmesi!)
+    const conduitEnter = smoothstep(0.14, 0.56, this.curManifesto)
+    const conduitExit = 1 - smoothstep(0.28, 0.68, this.curFinale)
+    const conduitVis = conduitEnter * conduitExit
+    const conduitHead =
+      clamp01(0.16 + this.curManifestoProg * 0.74 + this.curFinale * 0.14) *
+      smoothstep(0.05, 0.34, this.curManifesto)
+    const conduitTail = smoothstep(0.08, 0.68, this.curFinale)
+    const conduitDarkBlend = smoothstep(0.06, 0.55, this.curFinale)
     this.conduitRig.update({
       timeSec: activeTime,
       dt,
       visibility: conduitVis,
       drawHead: conduitHead,
       drawTail: conduitTail,
+      darkBlend: conduitDarkBlend,
+      finaleMix: this.curFinale,
       accentColor: this.curAccent,
       pointerX: this.ptrSmooth.x,
       pointerY: this.ptrSmooth.y,

@@ -67,6 +67,7 @@ export function App() {
   const loopBarRef = useRef<HTMLDivElement>(null)
   const manifestoRailRef = useRef<HTMLDivElement>(null)
   const manualRowHoverUntilRef = useRef(0)
+  const manualProfileUntilRef = useRef(0)
   const motionRef = useRef<Motion | null>(null)
   const totalProgressRef = useRef(0)
 
@@ -243,7 +244,17 @@ export function App() {
           end: 'bottom bottom',
           scrub: true,
           onUpdate: (self) => {
-            stageStateRef.current.capsuleProgress = self.progress
+            const p = self.progress
+            stageStateRef.current.capsuleProgress = p
+            // 3 kapsül gösterim alanı boyunca (01 Gamma -> 02 Theta -> 03 Delta) renk ve profil otomatik akar!
+            if (performance.now() > manualProfileUntilRef.current) {
+              const autoProfile: CapsuleProfile['id'] =
+                p < 0.34 ? 'gamma' : p < 0.68 ? 'theta' : 'delta'
+              if (stageStateRef.current.capsuleProfile !== autoProfile) {
+                stageStateRef.current.capsuleProfile = autoProfile
+                setCapsuleProfile(autoProfile)
+              }
+            }
           },
         }),
       )
@@ -457,6 +468,12 @@ export function App() {
       window.removeEventListener('touchmove', onTouchMove)
     }
   }, [triggerInfiniteLoop])
+
+  const selectCapsuleProfileManually = useCallback((id: CapsuleProfile['id']) => {
+    manualProfileUntilRef.current = performance.now() + 4500
+    stageStateRef.current.capsuleProfile = id
+    setCapsuleProfile(id)
+  }, [])
 
   const handleJump = useCallback((href: string) => {
     setMobileOpen(false)
@@ -1049,7 +1066,10 @@ export function App() {
           <div className="mx-auto max-w-[1380px]">
             <div className="max-w-2xl">
               <Reveal>
-                <p className="font-mono-code text-[11px] tracking-[0.2em] text-[#D2FF00] uppercase">
+                <p
+                  className="font-mono-code text-[11px] tracking-[0.2em] uppercase transition-colors duration-500"
+                  style={{ color: currentProfile.accentHex }}
+                >
                   {SITE_CONFIG.capsule.indexTag}
                 </p>
               </Reveal>
@@ -1080,7 +1100,7 @@ export function App() {
                           type="button"
                           role="radio"
                           aria-checked={active}
-                          onClick={() => setCapsuleProfile(prof.id)}
+                          onClick={() => selectCapsuleProfileManually(prof.id)}
                           className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-3.5 py-2 text-xs font-medium transition-all ${
                             active
                               ? 'text-[#0E1012]'
@@ -1114,13 +1134,13 @@ export function App() {
                     className="grid items-end gap-8 pt-[34svh] pb-6 lg:min-h-[84svh] lg:grid-cols-12 lg:items-center lg:pt-24 lg:pb-10"
                   >
                     <div
-                      className={`hud-panel rounded-2xl p-6 md:p-8 lg:col-span-5 ${
+                      className={`hud-panel rounded-2xl p-6 transition-colors duration-500 md:p-8 lg:col-span-5 ${
                         isRight ? 'lg:col-start-8' : 'lg:col-start-1'
                       }`}
-                      style={{ borderColor: `${currentProfile.accentHex}28` }}
+                      style={{ borderColor: `${currentProfile.accentHex}33` }}
                     >
                       <span
-                        className="font-mono-code text-[11px] tracking-[0.18em] uppercase"
+                        className="font-mono-code text-[11px] tracking-[0.18em] uppercase transition-colors duration-500"
                         style={{ color: currentProfile.accentHex }}
                       >
                         {beat.code} / {beat.pose}
@@ -1174,7 +1194,7 @@ export function App() {
                       <button
                         key={`dock-${prof.id}`}
                         type="button"
-                        onClick={() => setCapsuleProfile(prof.id)}
+                        onClick={() => selectCapsuleProfileManually(prof.id)}
                         className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition-all ${
                           active
                             ? 'text-[#0E1012]'
