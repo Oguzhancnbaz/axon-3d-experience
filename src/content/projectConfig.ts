@@ -57,32 +57,32 @@ export const SITE_CONFIG = {
   brand: {
     name: 'AXON',
     systemCode: 'AXON-01',
-    tagline: 'Nöroplastisite & Moleküler Sinaps Mimarisi',
+    tagline: 'Klinik Nöroplastisite & Sinaptik Destek Biyoteknolojisi',
     qrUrl: '',
-    qrCaption: 'Deneyimi mobilde aç',
+    qrCaption: 'Seri raporu ve mobil atlas',
   },
 
   nav: [
     { code: '01', label: 'Korteks', href: '#hero' },
-    { code: '02', label: 'Atlas', href: '#atlas' },
-    { code: '03', label: 'Kapsül', href: '#capsule' },
-    { code: '04', label: 'Mimari', href: '#manifesto' },
+    { code: '02', label: 'Etki Atlası', href: '#atlas' },
+    { code: '03', label: 'AXON-01', href: '#capsule' },
+    { code: '04', label: 'Bilim', href: '#manifesto' },
   ],
 
   hero: {
-    indexTag: '001 / NÖROPLASTİSİTE MİMARİSİ · AXON-01',
-    lines: ['ZİHNİN', 'YENİDEN', 'HARİTASI.'],
-    lead: 'Sinaptik yoğunluğu ve kortikal odaklanmayı milisaniye hassasiyetinde yeniden yapılandıran nöro-mimari. İncelemek için 3D beyni döndür veya lob seç.',
-    primaryCta: 'Nöral Atlası Aç',
-    secondaryCta: 'Kapsül Mimarisi',
-    bottomLeft: 'SÜRÜKLE: 360° İNCELEME · 1–5: BÖLGE GEÇİŞİ',
+    indexTag: '001 / KLİNİK NÖROPLASTİSİTE · AXON LABS',
+    lines: ['ZİHNİNİ', 'YENİDEN', 'ŞEKİLLENDİR.'],
+    lead: 'Sinaptik bağlantıları güçlendiren ve öğrenme plastisitesini hücresel düzeyde destekleyen yeni nesil nöro-formülasyon. Etki alanlarını 3D beyin modeli üzerinde incele.',
+    primaryCta: 'Etki Alanlarını İncele',
+    secondaryCta: 'AXON-01 Formülü',
+    bottomLeft: 'SÜRÜKLE: 360° İNCELEME · 1–5: BÖLGE SEÇİMİ',
     bottomRight: 'KAYDIRARAK KEŞFET ↓',
   },
 
   atlas: {
-    indexTag: '002 / İNTERAKTİF 3D BEYİN ATLASI',
-    title: 'BEŞ BÖLGE, TEK SİSTEM.',
-    hint: 'Bir bölge seçerek 3D kamerayı doğrudan o loba kilitle, uyarım hızını kalibre et ve sinaptik akışı incele.',
+    indexTag: '002 / HEDEF BEYİN BÖLGELERİ',
+    title: 'BEŞ BÖLGE, HEDEF ODAKLI ETKİ.',
+    hint: 'AXON-01 aktif bileşenlerinin her beyin bölgesindeki sinaptik etkisini görmek için bir lob seç.',
     regions: [
       {
         id: 0,
@@ -193,9 +193,9 @@ export const SITE_CONFIG = {
   },
 
   capsule: {
-    indexTag: '003 / MOLEKÜLER TAŞIYICI · AXON-01',
-    title: 'HASSASİYETLE MÜHÜRLENMİŞ.',
-    lead: 'Sinaptik haritadan endüstriyel tasarıma. CNC anodize karbon-titanyum ve borosilikat optik cam kubbe içinde askıda korunan 140 aktif mikro-küre, kaydırdıkça üç katmana ayrılır.',
+    indexTag: '003 / KLİNİK FORMÜLASYON · AXON-01',
+    title: 'ÇİFT FAZLI NÖRO-KAPSÜL.',
+    lead: 'Kan-beyin bariyerini yüksek biyoyararlanımla aşmak üzere geliştirilen AXON-01, iki aşamalı mikro-küre salınımıyla gün boyu dengeli bilişsel destek sunar.',
     profiles: [
       {
         id: 'gamma',
@@ -232,10 +232,10 @@ export const SITE_CONFIG = {
       {
         code: '01',
         align: 'left',
-        pose: 'KAPALI MÜHÜR · OPTİK CAM HAZNE',
-        title: '140 ASKIDA MİKRO-KÜRE',
-        subtitle: 'Sıfır oksidasyon, üç fazlı koruma.',
-        body: 'Sıradan toz kapsüllerin aksine aktif nöro-bileşenler, şeffaf borosilikat kubbe içinde oksijenle temas etmeden üç yoğunluk katmanında askıda kalır.',
+        pose: 'MİKRO-ENKAPSÜLASYON · KORUYUCU HAZNE',
+        title: '140 AKTİF MİKRO-KÜRE',
+        subtitle: 'Sıfır oksidasyon, üç fazlı hücresel koruma.',
+        body: 'Sıradan toz takviyelerin aksine Sitikolin, L-Teanin ve BDNF öncülleri, oksijenle temas etmeden üç yoğunluk katmanında stabilize edilerek korunur.',
         points: [
           'Hızlı faz · 18 dakikada zihinsel berraklık eşiği',
           'Plastisite fazı · BDNF ve sinaptik köprü desteği',
@@ -247,14 +247,14 @@ export const SITE_CONFIG = {
       {
         code: '02',
         align: 'right',
-        pose: 'PATLATILMIŞ CAD · ÇİFT SARMAL',
-        title: 'HAVADA AYRILAN ÜÇ KATMAN',
-        subtitle: 'Kapsülü tutup çevirerek iç mimariyi incele.',
-        body: 'Üst optik cam kubbe ilk odak dalgasını serbest bırakırken, CNC işlenmiş anodize titanyum mühür çift sarmal iç taşıyıcıyı ikinci faza saklar.',
+        pose: 'ÇİFT FAZLI SALINIM · İÇ MEKANİZMA',
+        title: 'KADEMELİ BİYOLOJİK SALINIM',
+        subtitle: 'Kapsülü çevirerek iç taşıyıcı yapıyı incele.',
+        body: 'İlk salınım katmanı hızlı dikkat penceresini açarken, pH-duyarlı iç taşıyıcı çekirdek ikinci fazı zamana yayarak kafein çarpıntısı ve ani düşüşü önler.',
         points: [
           'Kafein çarpıntısı veya ani enerji çöküşü oluşturmaz',
-          'pH-duyarlı kademeli salınım kinetiği',
-          'Gerçek zamanlı 3D fiziksel mikro-küre dağılımı',
+          'pH-duyarlı kademeli bağırsak emilim kinetiği',
+          'Kesintisiz 6 saatlik dengeli plazma konsantrasyonu',
         ],
         metricLabel: 'SALINIM PENCERESİ',
         metricValue: '6.0 SAAT',
@@ -264,23 +264,23 @@ export const SITE_CONFIG = {
         align: 'left',
         pose: 'KLİNİK KALİBRASYON · SAFLIK',
         title: 'MİKROGRAM HASSASİYETİ',
-        subtitle: 'Sıfır dolgu maddesi, tam izlenebilirlik.',
-        body: 'Her seri bağımsız spektrometri kalibrasyonuyla doğrulanır; laboratuvar standartlarında optik şeffaflık ve QR tabanlı dijital seri kimliği taşır.',
+        subtitle: 'Sıfır dolgu maddesi, tam parti izlenebilirliği.',
+        body: 'Her üretim serisi bağımsız laboratuvar spektrometrisi ile doğrulanır; sentetik boya veya koruyucu içermez ve QR seri koduyla klinik analiz raporuna bağlanır.',
         points: [
-          'Hava sızdırmaz fırçalanmış titanyum kilit yakası',
-          'Bağımsız üçüncü parti saflık doğrulaması',
-          'Mobil cihazdan tek taramayla canlı seri telemetrisi',
+          'GMP ve ISO 22000 klinik üretim standartları',
+          'Bağımsız üçüncü parti ağır metal ve saflık testi',
+          'Tek QR taramasıyla canlı parti analiz sertifikası',
         ],
-        metricLabel: 'SAFLIK ENDEKSİ',
+        metricLabel: 'KLİNİK SAFLIK',
         metricValue: '%99.9',
       },
     ] satisfies CapsuleStoryBeat[],
   },
 
   manifesto: {
-    indexTag: '004 / SİSTEM MİMARİSİ & BİLİMSEL ZEMİN',
-    headline: 'KODLA ÇİZİLEN SİNAPSLAR. ÖLÇÜLEBİLİR BERRAKLIK.',
-    lead: 'Gürültülü efektler yerine doğrudan insan zihninin mimarisine odaklanan dört mühendislik ilkesi.',
+    indexTag: '004 / BİLİMSEL ZEMİN & KLİNİK İLKELER',
+    headline: 'SİNAPSLARI GÜÇLENDİR. ZİHNİNİ YENİDEN KUR.',
+    lead: 'Geçici uyarıcılar yerine sinaptik yeniden yapılanmayı hücresel düzeyde destekleyen dört klinik formülasyon ilkesi.',
     rows: [
       {
         code: '01',
@@ -318,13 +318,13 @@ export const SITE_CONFIG = {
   },
 
   finale: {
-    indexTag: '005 / LANSMAN & MOBİL DENEYİM',
-    lines: ['ZİHNİNİ', 'YENİDEN', 'BAŞLAT.'],
-    lead: 'Telefon kameranla QR kodu tarayarak etkileşimli 3D nöral atlası mobilde aç veya başa dönüp tüm korteksi yeniden incele.',
-    primaryCta: 'Kortekse Dön ↑',
+    indexTag: '005 / KLİNİK ERİŞİM & SERİ DOĞRULAMA',
+    lines: ['ZİHNİNİ', 'GÜÇLENDİR,', 'SINIRINI AŞ.'],
+    lead: 'Telefon kameranla QR kodu tarayarak AXON-01 parti analiz raporunu ve etkileşimli etki atlasını mobilde incele.',
+    primaryCta: 'Başa Dön ↑',
     copyCta: 'Bağlantıyı Kopyala',
     copiedLabel: 'Kopyalandı ✓',
-    footerLeft: 'AXON-01 · NÖROPLASTİSİTE MİMARİSİ',
-    footerRight: '2026 // DESIGNED IN CODE',
+    footerLeft: 'AXON LABS · NÖROPLASTİSİTE BİYOTEKNOLOJİSİ',
+    footerRight: '2026 // GMP & KLİNİK ARAŞTIRMA',
   },
 } as const

@@ -16,6 +16,8 @@ import { buildBiotechCapsule } from './capsuleGeometry'
 import type { BiotechCapsuleRig } from './capsuleGeometry'
 import { createNeuralCortexRig } from './neuralCortexRig'
 import type { NeuralCortexRig } from './neuralCortexRig'
+import { createSynapticConduitRig } from './synapticConduitRig'
+import type { SynapticConduitRig } from './synapticConduitRig'
 import { createTopographicField } from './topographicField'
 import type { TopographicFieldRig } from './topographicField'
 
@@ -45,6 +47,8 @@ export interface CortexStageState {
   capsuleProgress: number
   capsuleProfile: CapsuleProfile['id']
   manifestoBlend: number
+  manifestoProgress: number
+  manifestoRow: number
   finaleBlend: number
   pointerX: number
   pointerY: number
@@ -56,6 +60,8 @@ const PROFILE_MAP: Record<CapsuleProfile['id'], CapsuleProfile> = {
   theta: SITE_CONFIG.capsule.profiles[1],
   delta: SITE_CONFIG.capsule.profiles[2],
 }
+
+const MANIFESTO_FILAMENTS = ['#D2FF00', '#F5B952', '#34D399', '#A3E635'] as const
 
 function clamp01(v: number): number {
   if (!Number.isFinite(v)) return 0
@@ -92,6 +98,7 @@ export class OpticalGlassStage {
   private readonly topoField: TopographicFieldRig
   private readonly cortexRig: NeuralCortexRig
   private readonly capsuleRig: BiotechCapsuleRig
+  private readonly conduitRig: SynapticConduitRig
 
   private readonly resizeObserver: ResizeObserver
   private width = 1
@@ -103,6 +110,7 @@ export class OpticalGlassStage {
   private curMorphBridge = 0
   private curCapsule = 0
   private curManifesto = 0
+  private curManifestoProg = 0
   private curFinale = 0
   private introAge = 0
 
@@ -139,6 +147,7 @@ export class OpticalGlassStage {
   private readonly hitPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0)
   private readonly hitPoint = new THREE.Vector3()
   private readonly tmpLocal = new THREE.Vector3()
+  private readonly tmpConduitTip = new THREE.Vector3()
   private readonly projWorld = new THREE.Vector3()
   private readonly projNdc = new THREE.Vector3()
   private readonly projCamDir = new THREE.Vector3()
@@ -207,6 +216,10 @@ export class OpticalGlassStage {
     this.capsuleRig = buildBiotechCapsule()
     this.capsuleRig.root.visible = false
     this.scene.add(this.capsuleRig.root)
+
+    // 4. Lusion tarzı beyaz sayfa kaydırmalı 3D sinaptik optik şerit (2 draw call)
+    this.conduitRig = createSynapticConduitRig()
+    this.scene.add(this.conduitRig.root)
 
     // Keskin, abartısız editoryal post-processing (sıfır kromatik renk ayrışması!)
     this.composer = new EffectComposer(this.renderer, {
@@ -282,10 +295,12 @@ export class OpticalGlassStage {
     this.curMorphBridge = 0
     this.curCapsule = 0
     this.curManifesto = 0
+    this.curManifestoProg = 0
     this.curFinale = 0
     this.capScale = 0.001
     this.capBirth = 0
     this.capsuleRig.root.visible = false
+    this.conduitRig.root.visible = false
   }
 
   private resize() {
@@ -321,6 +336,7 @@ export class OpticalGlassStage {
     this.curMorphBridge = THREE.MathUtils.damp(this.curMorphBridge, state.morphBridgeProgress, 6, dt)
     this.curCapsule = THREE.MathUtils.damp(this.curCapsule, state.capsuleBlend, 6, dt)
     this.curManifesto = THREE.MathUtils.damp(this.curManifesto, state.manifestoBlend, 5.5, dt)
+    this.curManifestoProg = THREE.MathUtils.damp(this.curManifestoProg, state.manifestoProgress, 5.2, dt)
     this.curFinale = THREE.MathUtils.damp(this.curFinale, state.finaleBlend, 6, dt)
 
     this.ptrSmooth.x = THREE.MathUtils.damp(this.ptrSmooth.x, state.pointerX, 9, dt)
@@ -332,14 +348,18 @@ export class OpticalGlassStage {
     const region = SITE_CONFIG.atlas.regions[regIdx]
     const profile = PROFILE_MAP[state.capsuleProfile]
 
-    // Aktif lob ve kapsül profili rengini pürüzsüz harmanla (Hero'da #D2FF00, Atlas'ta seçili lob, Kapsül'de seçili profil!)
+    // Aktif lob, kapsül profili ve Manifesto ilke rengini pürüzsüz harmanla (Finale'de tekrar #D2FF00 -> Hero ile 1:1!)
+    const manifestoRowIdx = Math.max(0, Math.min(MANIFESTO_FILAMENTS.length - 1, state.manifestoRow))
     const colorBlendAtlas = this.curAtlas * (1 - this.curCapsule)
     const colorBlendCapsule = Math.max(this.curMorphBridge * 0.65, this.curCapsule) * (1 - this.curFinale)
+    const colorBlendManifesto = clamp01(this.curManifesto) * clamp01(1 - this.curFinale * 1.75)
     this.targetAccent.set('#D2FF00')
     this.tmpCapColor.set(region.accentHex)
     this.targetAccent.lerp(this.tmpCapColor, clamp01(colorBlendAtlas))
     this.tmpCapColor.set(profile.accentHex)
     this.targetAccent.lerp(this.tmpCapColor, clamp01(colorBlendCapsule))
+    this.tmpCapColor.set(MANIFESTO_FILAMENTS[manifestoRowIdx])
+    this.targetAccent.lerp(this.tmpCapColor, clamp01(colorBlendManifesto * 0.85))
     this.curAccent.lerp(this.targetAccent, 1 - Math.exp(-5.5 * dt))
 
     // Kamera pozisyonunu önce güncelle (projeksiyon ve raycast daima kesin olsun)
@@ -365,7 +385,35 @@ export class OpticalGlassStage {
     const manifestoClean = clamp01(this.curManifesto) * clamp01(1 - this.curFinale * 1.75)
     const lightSurface = smoothstep(0.18, 0.82, manifestoClean)
 
-    // 1. Nöro-Topografik Kontur Arka Planı + İmleç Takipli Renk Aurası
+    // 1A. Lusion Tarzı Kaydırmayla Çizilen 3D Uzamsal Sinaptik Şerit (Beyaz Bölümde)
+    const conduitVis = smoothstep(0.14, 0.58, manifestoClean)
+    const conduitHead = clamp01(0.16 + this.curManifestoProg * 0.84) * smoothstep(0.05, 0.34, this.curManifesto)
+    const conduitTail = smoothstep(0.04, 0.82, this.curFinale)
+    this.conduitRig.update({
+      timeSec: activeTime,
+      dt,
+      visibility: conduitVis,
+      drawHead: conduitHead,
+      drawTail: conduitTail,
+      accentColor: this.curAccent,
+      pointerX: this.ptrSmooth.x,
+      pointerY: this.ptrSmooth.y,
+      isNarrow,
+      motionScale,
+    })
+
+    let ribbonTipUvX: number | undefined
+    let ribbonTipUvY: number | undefined
+    const hasRibbonTip = this.conduitRig.getTipWorldPosition(this.tmpConduitTip)
+    if (hasRibbonTip) {
+      this.projNdc.copy(this.tmpConduitTip).project(this.camera)
+      if (Number.isFinite(this.projNdc.x) && Number.isFinite(this.projNdc.y)) {
+        ribbonTipUvX = clamp01(this.projNdc.x * 0.5 + 0.5)
+        ribbonTipUvY = clamp01(this.projNdc.y * 0.5 + 0.5)
+      }
+    }
+
+    // 1B. Nöro-Topografik Kontur + Lusion Sıvı-Cam Menisküs (İmleç + 3D Şerit Ucu Dalgası)
     const useCapFocus = this.curCapsule * (1 - this.curManifesto) * (1 - this.curFinale) > 0.35
     const focusSrc = useCapFocus ? this.capPos : this.brainPos
     this.projNdc.copy(focusSrc).project(this.camera)
@@ -381,6 +429,9 @@ export class OpticalGlassStage {
       focalUvY,
       pointerNdcX: this.ptrSmooth.x,
       pointerNdcY: this.ptrSmooth.y,
+      ribbonTipUvX,
+      ribbonTipUvY,
+      ribbonActive: hasRibbonTip && conduitVis > 0.25,
       accentColor: this.curAccent,
       motionEnabled: state.motionEnabled,
     })
@@ -423,15 +474,14 @@ export class OpticalGlassStage {
     targetBY = THREE.MathUtils.lerp(targetBY, isNarrow ? 0.42 : 0.0, bridgeCenterWeight)
     targetScale = THREE.MathUtils.lerp(targetScale, isNarrow ? 0.72 : 1.04, bridgeCenterWeight)
 
-    // Kapsül bölümünde elips yörünge doğrudan kapsülü takip eder
+    // Kapsül bölümünde elips yörünge kapsülle BİREBİR aynı 3D merkezde (X, Y, Z) kilitlenir -> asla kesmez/üstüne binmez!
+    const capP = clamp01(state.capsuleProgress)
     const capSideForHalo = isNarrow
       ? 0
-      : 1.22 -
-        smoothstep(0.22, 0.42, clamp01(state.capsuleProgress)) * 2.44 +
-        smoothstep(0.6, 0.8, clamp01(state.capsuleProgress)) * 2.44
+      : 1.22 - smoothstep(0.22, 0.42, capP) * 2.44 + smoothstep(0.6, 0.8, capP) * 2.44
     const capFollowWeight = this.curCapsule * (1 - this.curFinale)
     targetBX = THREE.MathUtils.lerp(targetBX, capSideForHalo, capFollowWeight)
-    targetBY = THREE.MathUtils.lerp(targetBY, isNarrow ? 1.02 : 0.0, capFollowWeight)
+    targetBY = THREE.MathUtils.lerp(targetBY, isNarrow ? 1.05 : -0.02, capFollowWeight)
     targetScale = THREE.MathUtils.lerp(targetScale, isNarrow ? 0.68 : 0.96, capFollowWeight)
 
     // Finale'de 3D beyin Hero ile BİREBİR aynı 3D konum, ölçek ve #D2FF00 formuna oturur -> sıfır sıçramalı sonsuz döngü!
@@ -526,18 +576,18 @@ export class OpticalGlassStage {
       const exitLiftY = capExitEase * 2.15
       const exitDepthZ = -capExitEase * 1.4
       if (capWasHidden) {
-        // İlk karede eski konumdan kayarak gelmesin: doğduğu yerde (yörüngenin içinde) belirsin
-        this.capPos.set(sideX, (isNarrow ? 1.05 : -0.02) + exitLiftY, 0.35 + exitDepthZ)
+        // İlk karede yörüngenin tam 3D merkezinde (z = 0.0) doğsun -> ön halka önde, arka halka arkada!
+        this.capPos.set(sideX, (isNarrow ? 1.05 : -0.02) + exitLiftY, exitDepthZ)
         this.capScale = targetCapScale
       }
-      this.capPos.x = THREE.MathUtils.damp(this.capPos.x, sideX, 5.2, dt)
+      this.capPos.x = THREE.MathUtils.damp(this.capPos.x, sideX, 5.5, dt)
       this.capPos.y = THREE.MathUtils.damp(
         this.capPos.y,
         (isNarrow ? 1.05 : -0.02) + Math.sin(activeTime * 0.95) * 0.04 + exitLiftY,
         5.5,
         dt,
       )
-      this.capPos.z = THREE.MathUtils.damp(this.capPos.z, 0.35 + exitDepthZ, 5.5, dt)
+      this.capPos.z = THREE.MathUtils.damp(this.capPos.z, exitDepthZ, 5.5, dt)
       this.capScale = THREE.MathUtils.damp(this.capScale, targetCapScale, 6, dt)
       this.capExplode = THREE.MathUtils.damp(this.capExplode, targetExplode, 5.5, dt)
 
@@ -658,6 +708,7 @@ export class OpticalGlassStage {
     this.topoField.dispose()
     this.cortexRig.dispose()
     this.capsuleRig.dispose()
+    this.conduitRig.dispose()
 
     this.scene.environment = null
     this.envRT.dispose()

@@ -469,8 +469,18 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
 
   let helixPhase = 0
   let beadPhase = 0
+  let solidQueueOpaque = false
+  const solidMaterials: THREE.Material[] = [
+    titaniumMat,
+    collarMat,
+    grooveMat,
+    telemetryRingMat,
+    helixStrandMat,
+    rungMat,
+    beadMat,
+  ]
   const tmpRing = new THREE.Vector3()
-  const ringTilt = new THREE.Euler(0.52, 0, -0.26, 'ZXY')
+  const ringTilt = new THREE.Euler(0.44, 0, -0.22, 'ZXY')
   const sstep = (a: number, b: number, x: number) => {
     const t = Math.max(0, Math.min(1, (x - a) / (b - a)))
     return t * t * (3 - 2 * t)
@@ -513,6 +523,18 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
     const glassFade = sstep(0.12, 0.92, asm)
     // Parçalar tam kenetlendiği anda telemetri halkasında tek, sessiz bir kilit parlaması
     const lockGlow = Math.exp(-Math.pow((asm - 0.9) * 9, 2))
+
+    // Parçalar tam oturduğunda katı gövdeyi Opaque sıraya geçir (depth buffer kesin yazılır ->
+    // arka yörünge halkaları kapsülün arkasında kalır, ön halkalar kapsülün önünden kusursuz geçer!)
+    const wantOpaque = asm >= 0.94
+    if (wantOpaque !== solidQueueOpaque) {
+      solidQueueOpaque = wantOpaque
+      for (let m = 0; m < solidMaterials.length; m++) {
+        solidMaterials[m].transparent = !wantOpaque
+        solidMaterials[m].depthWrite = true
+        solidMaterials[m].needsUpdate = true
+      }
+    }
 
     glassRimMat.uniforms.uAccent.value.copy(accentColor)
     glassRimMat.uniforms.uLightBlend.value = lightBlend

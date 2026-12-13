@@ -212,8 +212,8 @@ export function createNeuralCortexRig(): NeuralCortexRig {
       // %54: 2 Keskin, Parlak Logaritmik Sarmal Kol (ana eğimli elips düzlemi)
       const arm = i % 2
       const s = Math.pow(rand(), 0.85) // 0..1 içten dışa
-      const r = 1.18 + s * 1.62
-      // Gauss dağılımlı dar kol kalınlığı -> sarmal kollar jilet gibi okunur!
+      const r = 1.38 + s * 1.56
+      // Gauss dağılımlı dar kol kalınlığı -> sarmal kollar jilet gibi okunur, kapsül gövdesine asla girmez!
       const spread = (rand() - 0.5 + (rand() - 0.5)) * (0.14 + s * 0.22)
       const spiralAng = arm * Math.PI + s * 4.4 + spread
       const keplerSpeed = 0.2 / Math.pow(r, 0.72) // Sakin, hipnotik diferansiyel Kepler akışı
@@ -225,8 +225,8 @@ export function createNeuralCortexRig(): NeuralCortexRig {
       orbitExtra[i3 + 1] = Math.exp(-spread * spread * 18.0) // Kol merkezinde yüksek vurgu parıltısı!
       orbitExtra[i3 + 2] = 0 // Ana elips düzlemi
     } else if (layerRoll < 0.82) {
-      // %28: Çapraz eğimli ikincil hassas elips jiroskop halkası (3D küresel derinlik!)
-      const r = 1.56 + (rand() - 0.5) * 0.12
+      // %28: Çapraz eğimli ikincil hassas elips jiroskop halkası (kapsül dışında geniş 3D derinlik!)
+      const r = 1.72 + (rand() - 0.5) * 0.14
       const ang = rand() * Math.PI * 2
       const keplerSpeed = -0.12 // Karşı yönde sakin süzülen denge halkası
       orbitSpec[i3] = r
@@ -236,14 +236,14 @@ export function createNeuralCortexRig(): NeuralCortexRig {
       orbitExtra[i3 + 1] = 0.85
       orbitExtra[i3 + 2] = 1 // Çapraz elips düzlemi
     } else {
-      // %18: Kapsülü dikey olarak saran ince DNA-toz helezon akışı
+      // %18: Kapsülü güvenli mesafeden dikey saran ince DNA-toz helezon akışı
       const tH = rand()
-      const r = 0.96 + Math.sin(tH * Math.PI) * 0.42 + (rand() - 0.5) * 0.09
+      const r = 1.2 + Math.sin(tH * Math.PI) * 0.44 + (rand() - 0.5) * 0.09
       const ang = tH * Math.PI * 4.0 + (i % 2) * Math.PI
       orbitSpec[i3] = r
       orbitSpec[i3 + 1] = ang
       orbitSpec[i3 + 2] = 0.16
-      orbitExtra[i3] = (tH - 0.5) * 2.25
+      orbitExtra[i3] = (tH - 0.5) * 2.35
       orbitExtra[i3 + 1] = 0.65
       orbitExtra[i3 + 2] = 2 // Dikey kapsül helezonu
     }
@@ -327,16 +327,16 @@ export function createNeuralCortexRig(): NeuralCortexRig {
 
         vec3 orbPos;
         if (planeId < 0.5) {
-          // Ana 2-kollu logaritmik sarmal elips (1.28:0.74 belirgin elips oranı + zarif 3D eğim)
-          vec3 flatE = vec3(cos(orbAng) * orbR * 1.28, orbY, sin(orbAng) * orbR * 0.74);
-          orbPos = rotateZ(rotateX(flatE, 0.52), -0.26);
+          // Ana 2-kollu logaritmik sarmal elips (kapsülü kesmeden etrafından saran derin Z açıklığı!)
+          vec3 flatE = vec3(cos(orbAng) * orbR * 1.28, orbY, sin(orbAng) * orbR * 0.86);
+          orbPos = rotateZ(rotateX(flatE, 0.44), -0.22);
         } else if (planeId < 1.5) {
           // Çapraz jiroskop elips halkası (karşı yönde süzülen 3D derinlik!)
-          vec3 flatE = vec3(cos(orbAng) * orbR * 1.18, orbY, sin(orbAng) * orbR * 0.82);
-          orbPos = rotateZ(rotateX(flatE, -0.58), 0.34);
+          vec3 flatE = vec3(cos(orbAng) * orbR * 1.18, orbY, sin(orbAng) * orbR * 0.9);
+          orbPos = rotateZ(rotateX(flatE, -0.46), 0.28);
         } else {
-          // Kapsülü dikey olarak saran ince helezon toz akışı
-          orbPos = vec3(cos(orbAng) * orbR * 0.78, orbY, sin(orbAng) * orbR * 0.78);
+          // Kapsülü güvenli boşluktan dikey saran ince helezon toz akışı
+          orbPos = vec3(cos(orbAng) * orbR * 0.9, orbY, sin(orbAng) * orbR * 0.9);
         }
 
         // Beyinden elipse geçerken sakin sinematik 3D girdap ara bükülmesi
@@ -438,6 +438,7 @@ export function createNeuralCortexRig(): NeuralCortexRig {
 
   const pointsMesh = new THREE.Points(pointsGeo, pointsMat)
   pointsMesh.frustumCulled = false
+  pointsMesh.renderOrder = 5
   root.add(pointsMesh)
 
   // =========================================================================
@@ -580,9 +581,9 @@ export function createNeuralCortexRig(): NeuralCortexRig {
   const orbitTracksPos: number[] = []
   const orbitTracksMeta: number[] = [] // [uAlong01, ringIndex, speedSign]
   const TRACK_SPECS = [
-    { rx: 1.54 * 1.28, rz: 1.54 * 0.74, tiltX: 0.52, tiltZ: -0.26, speed: 0.075 },
-    { rx: 2.28 * 1.28, rz: 2.28 * 0.74, tiltX: 0.52, tiltZ: -0.26, speed: 0.048 },
-    { rx: 1.58 * 1.18, rz: 1.58 * 0.82, tiltX: -0.58, tiltZ: 0.34, speed: -0.062 },
+    { rx: 1.62 * 1.28, rz: 1.62 * 0.86, tiltX: 0.44, tiltZ: -0.22, speed: 0.075 },
+    { rx: 2.36 * 1.28, rz: 2.36 * 0.86, tiltX: 0.44, tiltZ: -0.22, speed: 0.048 },
+    { rx: 1.74 * 1.18, rz: 1.74 * 0.9, tiltX: -0.46, tiltZ: 0.28, speed: -0.062 },
   ]
   const TRACK_SEGS = 128
   const v0 = new THREE.Vector3()
@@ -670,6 +671,7 @@ export function createNeuralCortexRig(): NeuralCortexRig {
   })
 
   const orbitTracks = new THREE.LineSegments(trackGeo, trackMat)
+  orbitTracks.renderOrder = 5
   root.add(orbitTracks)
 
   // =========================================================================
