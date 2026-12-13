@@ -26,6 +26,13 @@ const PAPER: RGB = [242, 241, 236]
 const FG_DARK = { fg: [244, 245, 242], soft: [186, 190, 194], muted: [132, 138, 144] } as const
 const FG_LIGHT = { fg: [17, 18, 20], soft: [68, 72, 78], muted: [110, 115, 122] } as const
 
+const MANIFESTO_ROW_ACCENTS = [
+  { pillHex: '#D2FF00', ruleHex: '#4D7C0F' },
+  { pillHex: '#F5B952', ruleHex: '#B47412' },
+  { pillHex: '#5EEAD4', ruleHex: '#0F766E' },
+  { pillHex: '#D2FF00', ruleHex: '#3F6212' },
+] as const
+
 function mixRgb(a: ReadonlyArray<number>, b: ReadonlyArray<number>, t: number): RGB {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
 }
@@ -58,6 +65,8 @@ export function App() {
   const hotspotOverlayRef = useRef<BrainHotspotOverlayHandle>(null)
   const scrollPctRef = useRef<HTMLSpanElement>(null)
   const loopBarRef = useRef<HTMLDivElement>(null)
+  const manifestoRailRef = useRef<HTMLDivElement>(null)
+  const manualRowHoverUntilRef = useRef(0)
   const motionRef = useRef<Motion | null>(null)
   const totalProgressRef = useRef(0)
 
@@ -79,6 +88,8 @@ export function App() {
     capsuleProgress: 0,
     capsuleProfile: 'gamma',
     manifestoBlend: 0,
+    manifestoProgress: 0,
+    manifestoRow: 0,
     finaleBlend: 0,
     pointerX: 0,
     pointerY: 0,
@@ -90,8 +101,9 @@ export function App() {
     s.activeRegion = activeRegion
     s.stimulusRate = stimulusRate
     s.capsuleProfile = capsuleProfile
+    s.manifestoRow = hoveredArchIdx
     s.motionEnabled = motionEnabled
-  }, [activeRegion, stimulusRate, capsuleProfile, motionEnabled])
+  }, [activeRegion, stimulusRate, capsuleProfile, hoveredArchIdx, motionEnabled])
 
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
@@ -140,6 +152,11 @@ export function App() {
       if (scrollPctRef.current && pctStr !== lastPctText) {
         lastPctText = pctStr
         scrollPctRef.current.textContent = pctStr
+      }
+
+      if (manifestoRailRef.current && s.manifestoBlend > 0.01) {
+        const shiftX = -s.manifestoProgress * 180
+        manifestoRailRef.current.style.transform = `translate3d(${shiftX.toFixed(1)}px, 0, 0)`
       }
 
       const targetLight =
@@ -244,6 +261,28 @@ export function App() {
           },
         }),
       )
+
+      triggers.push(
+        ScrollTrigger.create({
+          trigger: manifestoSecRef.current,
+          start: 'top 72%',
+          end: 'bottom 30%',
+          scrub: true,
+          onUpdate: (self) => {
+            const p = self.progress
+            stageStateRef.current.manifestoProgress = p
+            // Kullanıcı fareyle özel bir satırda değilse kaydırdıkça 01->04 ilkeleri sırayla canlanır
+            if (performance.now() > manualRowHoverUntilRef.current) {
+              const rowCount = SITE_CONFIG.manifesto.rows.length
+              const autoIdx = Math.min(rowCount - 1, Math.max(0, Math.floor(p * rowCount)))
+              if (stageStateRef.current.manifestoRow !== autoIdx) {
+                stageStateRef.current.manifestoRow = autoIdx
+                setHoveredArchIdx(autoIdx)
+              }
+            }
+          },
+        }),
+      )
     }
 
     if (finaleSecRef.current) {
@@ -284,6 +323,7 @@ export function App() {
     s.capsuleBlend = 0
     s.capsuleProgress = 0
     s.manifestoBlend = 0
+    s.manifestoProgress = 0
     s.finaleBlend = 0
     stageRef.current?.snapLoopToHero()
 
@@ -979,10 +1019,10 @@ export function App() {
                 className="font-mono-code text-[10px] tracking-[0.2em] uppercase sm:text-[11px]"
                 style={{ color: currentProfile.accentHex }}
               >
-                002.5 / FAZ DÖNÜŞÜMÜ · SİNAPTİK YÖRÜNGE
+                002.5 / HÜCRESEL İLETİM · KAN-BEYİN BARİYERİ
               </span>
               <span className="font-mono-code hidden text-[10px] tracking-[0.18em] text-white/45 uppercase sm:inline">
-                20.000 NÖRON → ELİPS YÖRÜNGE → AXON-01
+                NÖRAL HEDEFLEME → MİKRO-KÜRE TAŞIYICI → AXON-01
               </span>
             </div>
 
@@ -1158,19 +1198,46 @@ export function App() {
         </section>
 
         {/* =====================================================================
-            PERDE 4 · LANDO NORRIS / OFF+BRAND SICAK KAĞIT EDİTORYAL BÖLÜMÜ (#F2F1EC)
+            PERDE 4 · LUSION × OFF+BRAND SIVI-CAM & 3D SİNAPTİK ŞERİT EDİTORYAL BÖLÜMÜ (#F2F1EC)
            ===================================================================== */}
         <section
           id="manifesto"
           ref={manifestoSecRef}
-          className="c-fg relative px-6 pt-36 pb-28 md:px-12 md:pt-44 md:pb-36"
+          className="c-fg relative overflow-x-clip px-6 pt-32 pb-28 md:px-12 md:pt-40 md:pb-36"
         >
           <div className="mx-auto max-w-[1380px]">
+            {/* Lusion tarzı kaydırmaya bağlı kinetik mimari telemetri şeridi */}
+            <div className="b-line mb-10 overflow-hidden border-y py-2.5">
+              <div
+                ref={manifestoRailRef}
+                className="font-mono-code c-muted flex items-center gap-8 text-[10px] tracking-[0.22em] whitespace-nowrap uppercase will-change-transform"
+              >
+                <span>KLİNİK NÖROPLASTİSİTE &amp; BDNF DESTEĞİ</span>
+                <span aria-hidden="true">·</span>
+                <span>ÇİFT FAZLI MİKRO-KÜRE SALINIMI</span>
+                <span aria-hidden="true">·</span>
+                <span>40 HZ GAMMA SENKRONİZASYONU</span>
+                <span aria-hidden="true">·</span>
+                <span>GMP KLİNİK SAFLIK STANDARTLARI</span>
+                <span aria-hidden="true">·</span>
+                <span>AXON LABS // BİYOTEKNOLOJİ</span>
+              </div>
+            </div>
+
             <div className="grid items-end gap-8 border-b pb-12 b-line lg:grid-cols-12">
               <div className="lg:col-span-8">
                 <Reveal>
-                  <p className="inline-flex items-center gap-2 rounded-full bg-[#0E1012] px-3 py-1 font-mono-code text-[10px] tracking-[0.18em] uppercase" style={{ color: currentProfile.accentHex }}>
-                    <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: currentProfile.accentHex }} />
+                  <p
+                    className="font-mono-code inline-flex items-center gap-2 rounded-full bg-[#0E1012] px-3.5 py-1 text-[10px] tracking-[0.18em] uppercase transition-colors duration-300"
+                    style={{ color: MANIFESTO_ROW_ACCENTS[hoveredArchIdx]?.pillHex ?? currentProfile.accentHex }}
+                  >
+                    <span
+                      className="h-1.5 w-1.5 rounded-full transition-colors duration-300"
+                      style={{
+                        backgroundColor:
+                          MANIFESTO_ROW_ACCENTS[hoveredArchIdx]?.pillHex ?? currentProfile.accentHex,
+                      }}
+                    />
                     {SITE_CONFIG.manifesto.indexTag}
                   </p>
                 </Reveal>
@@ -1184,6 +1251,9 @@ export function App() {
               <div className="lg:col-span-4">
                 <Reveal delay={200}>
                   <p className="c-soft text-[15px] leading-relaxed">{SITE_CONFIG.manifesto.lead}</p>
+                  <p className="font-mono-code c-muted mt-3 text-[10px] tracking-[0.16em] uppercase">
+                    KLİNİK ETKİ MEKANİZMASI · DÖRT TEMEL BİYOLOJİK İLKE
+                  </p>
                 </Reveal>
               </div>
             </div>
@@ -1191,23 +1261,36 @@ export function App() {
             <div className="mt-4 divide-y b-line border-b">
               {SITE_CONFIG.manifesto.rows.map((row, idx) => {
                 const isOpen = hoveredArchIdx === idx
+                const rowAccent = MANIFESTO_ROW_ACCENTS[idx % MANIFESTO_ROW_ACCENTS.length]
+                const selectRowManually = () => {
+                  manualRowHoverUntilRef.current = performance.now() + 2600
+                  stageStateRef.current.manifestoRow = idx
+                  setHoveredArchIdx(idx)
+                }
                 return (
                   <button
                     key={row.code}
                     type="button"
-                    onMouseEnter={() => setHoveredArchIdx(idx)}
-                    onFocus={() => setHoveredArchIdx(idx)}
-                    onClick={() => setHoveredArchIdx(idx)}
-                    className="group block w-full cursor-pointer py-6 text-left transition-colors md:py-7"
+                    onMouseEnter={selectRowManually}
+                    onFocus={selectRowManually}
+                    onClick={selectRowManually}
+                    className="group relative block w-full cursor-pointer py-6 text-left transition-colors md:py-7"
                   >
                     <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-6 lg:gap-8">
                       <div className="flex items-center justify-between md:w-20 md:shrink-0">
                         <span
-                          className={`font-mono-code inline-flex items-center rounded-full px-2.5 py-0.5 text-xs tracking-[0.14em] whitespace-nowrap transition-colors ${
-                            isOpen ? 'bg-[#0E1012]' : 'c-muted bg-transparent'
+                          className={`font-mono-code inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs tracking-[0.14em] whitespace-nowrap transition-all duration-300 ${
+                            isOpen ? 'bg-[#0E1012] shadow-sm' : 'c-muted bg-transparent'
                           }`}
-                          style={isOpen ? { color: currentProfile.accentHex } : undefined}
+                          style={isOpen ? { color: rowAccent.pillHex } : undefined}
                         >
+                          {isOpen && (
+                            <span
+                              aria-hidden="true"
+                              className="h-1.5 w-1.5 rounded-full"
+                              style={{ backgroundColor: rowAccent.pillHex }}
+                            />
+                          )}
                           {row.code}
                         </span>
                         <span className="font-display text-2xl font-semibold tabular-nums md:hidden">
@@ -1216,7 +1299,11 @@ export function App() {
                       </div>
 
                       <div className="min-w-0 flex-1">
-                        <div className="font-display text-xl font-semibold tracking-[-0.03em] transition-transform duration-300 group-hover:translate-x-1.5 sm:text-2xl lg:text-3xl">
+                        <div
+                          className={`font-display text-xl font-semibold tracking-[-0.03em] transition-transform duration-300 sm:text-2xl lg:text-3xl ${
+                            isOpen ? 'translate-x-1.5' : 'group-hover:translate-x-1.5'
+                          }`}
+                        >
                           {row.title}
                         </div>
                         <p
@@ -1232,10 +1319,23 @@ export function App() {
                         {row.tag}
                       </div>
 
-                      <div className="font-display hidden shrink-0 text-right text-3xl font-semibold tabular-nums md:block md:w-28 lg:w-32 lg:text-4xl">
+                      <div
+                        className="font-display hidden shrink-0 text-right text-3xl font-semibold tabular-nums transition-colors duration-300 md:block md:w-28 lg:w-32 lg:text-4xl"
+                        style={isOpen ? { color: rowAccent.ruleHex } : undefined}
+                      >
                         {row.metric}
                       </div>
                     </div>
+
+                    {/* Aktif satırın altında Lusion hassasiyetinde açılan ince vurgu lazer çizgisi */}
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute right-0 bottom-0 left-0 h-[2px] origin-left transition-transform duration-500 ease-out"
+                      style={{
+                        backgroundColor: rowAccent.ruleHex,
+                        transform: isOpen ? 'scaleX(1)' : 'scaleX(0)',
+                      }}
+                    />
                   </button>
                 )
               })}
