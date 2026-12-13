@@ -7,6 +7,7 @@ import { SITE_CONFIG } from './content/projectConfig'
 import { createMotion } from './engine/motion'
 import type { Motion } from './engine/motion'
 import { soundEngine } from './engine/sound'
+import Portal from './Portal'
 import { ORDER, onFrame } from './engine/ticker'
 import type { OpticalStageHandle } from './components/OpticalStageCanvas'
 import type {
@@ -171,7 +172,7 @@ export function App() {
       const k = 1 - Math.exp(-6 * dt)
       const s = stageStateRef.current
 
-      const tDark = s.opticsDarkBlend * (1 - s.physicsBlend)
+      const tDark = 1 - s.physicsBlend
       const tCap = s.capsuleBlend * (1 - Math.min(1, s.finaleBlend * 1.35))
       sm.dark += (tDark - sm.dark) * k
       sm.cap += (tCap - sm.cap) * k
@@ -465,6 +466,7 @@ export function App() {
         </Suspense>
       </div>
 
+      <Portal audio={audioOn} toggle={handleToggleAudio} jump={handleJump} motion={motionEnabled} />
       <TimelineRuler progressRef={totalProgressRef} darkSurface={darkChrome} />
 
       <div
@@ -577,7 +579,7 @@ export function App() {
             PERDE 1 · AÇILIŞ — 3D cam sinaps: tut-çevir, tıkla-ateşle
            ===================================================================== */}
         <section
-          id="hero"
+          id="intro"
           onPointerDown={handleSynapseDown}
           onPointerMove={handleSynapseMove}
           onPointerUp={handleSynapseUp}
