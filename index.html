@@ -1,13 +1,64 @@
 <!doctype html>
-<html lang="en">
+<html lang="tr">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Hackathon Frontend</title>
+    <title>axon — Optik Nöroplastisite & Canlı 3D Deneyim</title>
+    <meta
+      name="description"
+      content="Kristal berraklıkta sinaptik mimari, gerçek zamanlı optik cam WebGL geçişleri ve 3D biyo-kapsül deneyimi."
+    />
+    <link rel="canonical" href="https://axon-01.example/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/studio-4.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/studio-3.woff2" crossorigin />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="tr_TR" />
+    <meta property="og:title" content="axon — Optik Nöroplastisite & 3D Biyo-Mimari" />
+    <meta
+      property="og:description"
+      content="Kristal berraklıkta sinaptik mimari, oynanabilir optik cam shader ve 3D biyo-kapsül eşlikçisi."
+    />
+    <meta property="og:image" content="/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="axon — Optik Nöroplastisite" />
+    <meta
+      name="twitter:description"
+      content="Gerçek zamanlı optik cam WebGL geçişleri ve 3D biyo-kapsül deneyimi."
+    />
+    <meta name="twitter:image" content="/og-image.png" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "axon",
+        "url": "https://axon-01.example/",
+        "inLanguage": "tr",
+        "description": "Kristal berraklıkta nöroplastisite, gerçek zamanlı optik cam WebGL geçişleri ve 3D biyo-kapsül deneyimi."
+      }
+    </script>
   </head>
-  <body>
-    <div id="root"></div>
+  <body class="bg-[#F5F5F7] text-[#1D1D1F] antialiased selection:bg-[#1D1D1F] selection:text-[#F5F5F7]">
+    <div id="root">
+      <main
+        id="main"
+        style="min-height:100svh;display:flex;flex-direction:column;justify-content:center;padding:6rem 2rem;max-width:1360px;margin:0 auto;color:#1D1D1F;"
+      >
+        <h1
+          style="font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-weight:400;font-size:clamp(3rem,6.5vw,5.8rem);line-height:0.92;letter-spacing:-0.045em;max-width:38rem;margin:0;"
+        >
+          Düşünce artık (görünür)
+        </h1>
+        <p style="margin-top:1.5rem;max-width:30rem;font-size:1rem;line-height:1.65;color:#6E6E73;">
+          Kristal berraklıkta nöroplastisite. Her sinaptik kıvılcım, ölçülebilir bir mühendislik.
+        </p>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

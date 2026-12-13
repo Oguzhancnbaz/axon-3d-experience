@@ -23,5 +23,13 @@ dist-ssr
 *.sln
 *.sw?
 
-# Yerel ajan kancaları (otomatik komut çalıştıranlar projeye girmesin)
+# Yerel ajan kancaları ve QA raporları
 .codex/
+.jury/
+
+# Yerel video deneme dosyaları ve çıktılar (diskte saklı kalır, repoyu kirletmez)
+output/
+video/
+scripts/
+assets/
+config.js
