@@ -179,7 +179,7 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
       void main() {
         vec3 N = normalize(vNormalW);
         vec3 V = normalize(vViewDir);
-        float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+        float ndv = clamp(abs(dot(N, V)), 0.0001, 0.9999);
 
         // İki katmanlı cam duvar kırılımı (kalın borosilikat cidar hissi)
         float rimOuter = pow(1.0 - ndv, 3.4);
@@ -229,7 +229,8 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
         // Oluşum: cam kubbe bel yakasından tepeye doğru ince buzlu-menisküs dalgasıyla kristalleşir
         float band = mix(-0.08, 1.44, uAssemble);
         float reveal = smoothstep(band + 0.04, band - 0.14, vLocalPos.y);
-        float condenseFrost = exp(-pow((vLocalPos.y - band) * 14.0, 2.0)) *
+        float dBand = (vLocalPos.y - band) * 14.0;
+        float condenseFrost = exp(-(dBand * dBand)) *
           (1.0 - smoothstep(0.82, 1.0, uAssemble)) * step(0.01, uAssemble);
         col = mix(col, vec3(0.94, 0.90, 0.82), condenseFrost * 0.72);
         alpha = max(alpha * reveal, condenseFrost * 0.38) * (1.0 - uExitFade);
@@ -435,7 +436,7 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
 
         vec3 N = normalize(gl_FrontFacing ? vNormalW : -vNormalW);
         vec3 V = normalize(vViewDir);
-        float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+        float ndv = clamp(abs(dot(N, V)), 0.0001, 0.9999);
 
         float distToSurf = max(0.0, surfY - vLocalPos.y);
         float meniscusBand = exp(-distToSurf * 34.0);
@@ -504,13 +505,14 @@ export function buildBiotechCapsule(): BiotechCapsuleRig {
         if (uOpacity < 0.01) discard;
         vec3 N = normalize(vNormalW);
         vec3 V = normalize(vViewDir);
-        float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+        float ndv = clamp(abs(dot(N, V)), 0.0001, 0.9999);
         float fresnel = pow(1.0 - ndv, 2.8);
         float razor = pow(1.0 - ndv, 7.2);
         vec3 R = reflect(-V, N);
         float spec = smoothstep(0.88, 0.985, dot(R, normalize(vec3(-0.55, 0.42, 0.72)))) * 0.65;
         // İç ampul ortasında ince mat birleşim çizgisi
-        float seam = exp(-pow((vLocalPos.y - 0.04) * 32.0, 2.0)) * 0.28;
+        float dSeam = (vLocalPos.y - 0.04) * 32.0;
+        float seam = exp(-(dSeam * dSeam)) * 0.28;
 
         vec3 darkCol = mix(vec3(0.76, 0.78, 0.75), vec3(0.98, 0.95, 0.88), spec + razor * 0.6 + seam);
         vec3 lightCol = vec3(0.22, 0.25, 0.23);

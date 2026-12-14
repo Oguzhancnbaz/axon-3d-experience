@@ -209,6 +209,12 @@ export function App() {
   }, [])
 
   const handleReplayPrologue = useCallback(() => {
+    navJumpTimersRef.current.forEach((id) => window.clearTimeout(id))
+    navJumpTimersRef.current = []
+    if (navVeilRef.current) {
+      navVeilRef.current.style.transition = ''
+      navVeilRef.current.style.opacity = '0'
+    }
     const lenis = motionRef.current?.lenis
     lenis?.stop()
     window.scrollTo(0, 0)
@@ -224,6 +230,7 @@ export function App() {
     s.manifestoProgress = 0
     s.finaleBlend = 0
     s.prologueProgress = 0
+    snapLightRef.current = true
     prologueHoldDirRef.current = 0
     prologueTargetRef.current = 0
     prologueProgressRef.current = 0
@@ -565,6 +572,8 @@ export function App() {
     s.manifestoBlend = 0
     s.manifestoProgress = 0
     s.finaleBlend = 0
+    s.finaleSymbol = 'question'
+    snapLightRef.current = true
     setFinaleSymbol('question')
     stageRef.current?.snapLoopToHero()
 
@@ -600,7 +609,7 @@ export function App() {
       lenis?.scrollTo(0, { immediate: true, force: true })
       ScrollTrigger.update()
       totalProgressRef.current = 0
-      lenis?.start()
+      if (!uiBlockedRef.current) lenis?.start()
       loopRestartTimerRef.current = null
     }, 480)
   }, [])
@@ -608,6 +617,7 @@ export function App() {
   useEffect(() => {
     let charge = 0
     let looping = false
+    let loopReleaseTimer: number | null = null
     let touchStartY = 0
 
     const isAtBottom = () => {
@@ -625,8 +635,10 @@ export function App() {
         looping = true
         charge = 0
         triggerInfiniteLoop()
-        window.setTimeout(() => {
+        if (loopReleaseTimer !== null) window.clearTimeout(loopReleaseTimer)
+        loopReleaseTimer = window.setTimeout(() => {
           looping = false
+          loopReleaseTimer = null
         }, 900)
       }
     }
@@ -690,6 +702,9 @@ export function App() {
       off()
       if (loopRestartTimerRef.current !== null) {
         window.clearTimeout(loopRestartTimerRef.current)
+      }
+      if (loopReleaseTimer !== null) {
+        window.clearTimeout(loopReleaseTimer)
       }
       window.removeEventListener('wheel', onWheel, { capture: true })
       window.removeEventListener('touchstart', onTouchStart)
@@ -787,8 +802,14 @@ export function App() {
       const next = ((idx % count) + count) % count
       setActiveRegion(next)
       stageStateRef.current.activeRegion = next
-      if (jumpToAtlas && stageStateRef.current.atlasBlend < 0.45) {
-        handleJump('#atlas')
+      if (jumpToAtlas) {
+        const rect = atlasSecRef.current?.getBoundingClientRect()
+        const isAtlasVisible = rect
+          ? rect.top <= window.innerHeight * 0.35 && rect.bottom >= window.innerHeight * 0.5
+          : false
+        if (!isAtlasVisible) {
+          handleJump('#atlas')
+        }
       }
     },
     [handleJump],
@@ -805,7 +826,10 @@ export function App() {
       if (tag === 'INPUT' || tag === 'TEXTAREA') return
 
       if (e.key >= '1' && e.key <= '5') {
-        handleSelectRegion(Number(e.key) - 1, true)
+        const s = stageStateRef.current
+        const inCapsule = s.capsuleBlend > 0.45 && s.manifestoBlend < 0.25 && s.finaleBlend < 0.2
+        // Kapsül bölümündeyken 1–5 tuşları kullanıcıyı yukarı atmadan eliptik yörüngeyi canlı şekillendirir
+        handleSelectRegion(Number(e.key) - 1, !inCapsule)
       } else if (e.key === 'ArrowRight' && stageStateRef.current.atlasBlend > 0.35) {
         handleSelectRegion(stageStateRef.current.activeRegion + 1)
       } else if (e.key === 'ArrowLeft' && stageStateRef.current.atlasBlend > 0.35) {
@@ -873,15 +897,15 @@ export function App() {
         İçeriğe geç
       </a>
 
-      {/* Dünya Zemini (z-0) */}
+      {/* Dünya Zemini (z-0) — 100lvh ile iOS Safari adres çubuğu hareketinde alt boşluk/siyah şerit oluşmaz */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0"
+        className="pointer-events-none fixed top-0 left-0 z-0 h-lvh w-full"
         style={{ backgroundColor: 'rgb(var(--bg-rgb))' }}
       />
 
-      {/* Tek Sabit WebGL2 3D Tuvali (z-10) */}
-      <div className="pointer-events-none fixed inset-0 z-10 overflow-hidden">
+      {/* Tek Sabit WebGL2 3D Tuvali (z-10) — sabit 100lvh yüksekliğiyle iOS kaydırmasında yeniden boyutlanma/siyah kare SIFIR */}
+      <div className="pointer-events-none fixed top-0 left-0 z-10 h-lvh w-full overflow-hidden">
         <Suspense fallback={null}>
           {mountStage && (
             <LazyOpticalStage

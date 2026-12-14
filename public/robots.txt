@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://axon-01.example/sitemap.xml
+Sitemap: https://axon-3d-experience.vercel.app/sitemap.xml

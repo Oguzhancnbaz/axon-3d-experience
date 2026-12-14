@@ -4,6 +4,8 @@ import Lenis from 'lenis'
 import { ORDER, onFrame } from './ticker'
 
 gsap.registerPlugin(ScrollTrigger)
+// iOS Safari adres çubuğu gizlenip açılırken gereksiz ScrollTrigger yenilemesini önle
+ScrollTrigger.config({ ignoreMobileResize: true })
 
 export interface Motion {
   lenis: Lenis

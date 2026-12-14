@@ -213,7 +213,8 @@ export function createMolecularChamberRig(curve: THREE.CatmullRomCurve3): Molecu
         // Kullanıcı yürüdükçe moleküller önünde 0 -> 1 ölçekle kristalleşip yerine oturur!
         float build = smoothstep(aRevealU - 0.06, aRevealU + 0.06, uProgress);
         float easeBuild = build * build * (3.0 - 2.0 * build);
-        float pulse = exp(-pow((uProgress - (aRevealU + 0.02)) * 22.0, 2.0));
+        float dPul = (uProgress - (aRevealU + 0.02)) * 22.0;
+        float pulse = exp(-(dPul * dPul));
 
         vec3 scaledLocal = position * (0.001 + easeBuild * (1.0 + pulse * 0.35));
         vec4 wp = modelMatrix * instanceMatrix * vec4(scaledLocal, 1.0);
@@ -246,7 +247,7 @@ export function createMolecularChamberRig(curve: THREE.CatmullRomCurve3): Molecu
         vec3 V = toCam / max(dist, 0.0001);
         vec3 N = normalize(vNormalW);
 
-        float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+        float ndv = clamp(abs(dot(N, V)), 0.0001, 0.9999);
         float core = pow(ndv, 3.2);
         float rim = pow(1.0 - ndv, 2.1);
         float nearOpticSoft = smoothstep(0.6, 1.7, dist);
@@ -332,8 +333,10 @@ export function createMolecularChamberRig(curve: THREE.CatmullRomCurve3): Molecu
         float fog = exp(-dist * 0.125);
 
         float head = fract(uTime * 0.35 + vSeed * 0.17);
-        float spark = exp(-pow((vAlong - head) * 5.0, 2.0));
-        float buildFrontier = exp(-pow((uProgress - (vRevealU + 0.01)) * 24.0, 2.0));
+        float dSp = (vAlong - head) * 5.0;
+        float dFr = (uProgress - (vRevealU + 0.01)) * 24.0;
+        float spark = exp(-(dSp * dSp));
+        float buildFrontier = exp(-(dFr * dFr));
 
         vec3 col = mix(vec3(0.46, 0.72, 0.62), vec3(0.88, 0.74, 0.48), spark * 0.65 + buildFrontier * 0.45);
         col += vec3(0.95) * buildFrontier * 0.4;
@@ -414,7 +417,7 @@ export function createMolecularChamberRig(curve: THREE.CatmullRomCurve3): Molecu
         vec3 V = toCam / max(dist, 0.0001);
         vec3 N = normalize(vNormalW);
 
-        float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+        float ndv = clamp(abs(dot(N, V)), 0.0001, 0.9999);
         // Çift katmanlı fosfolipid lipozom: dışarıda şeffaf cam zar + merkezde parlayan altın Sitikolin yükü!
         float fresnel = pow(1.0 - ndv, 3.0);
         float activeCore = pow(ndv, 7.2);
@@ -423,7 +426,8 @@ export function createMolecularChamberRig(curve: THREE.CatmullRomCurve3): Molecu
         float fog = exp(-dist * 0.11);
 
         // Fosfolipid zar üzerinde ince hücresel çift tabaka deseni
-        float bilayer = pow(0.5 + 0.5 * sin(vLocalPos.x * 32.0 + vLocalPos.y * 28.0 - uTime * 0.9), 3.0);
+        float biBase = max(0.0001, 0.5 + 0.5 * sin(vLocalPos.x * 32.0 + vLocalPos.y * 28.0 - uTime * 0.9));
+        float bilayer = biBase * biBase * biBase;
         vec3 membraneCol = mix(vec3(0.42, 0.72, 0.60), vec3(0.86, 0.74, 0.50), fresnel * 0.45);
         vec3 payloadCol = vec3(0.95, 0.80, 0.48);
         vec3 col = mix(membraneCol, payloadCol, clamp(activeCore * 1.15 + innerHalo * 0.65, 0.0, 1.0));
@@ -570,7 +574,7 @@ export function createMolecularChamberRig(curve: THREE.CatmullRomCurve3): Molecu
         vec3 V = toCam / max(dist, 0.0001);
         vec3 N = normalize(vNormalW);
 
-        float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+        float ndv = clamp(abs(dot(N, V)), 0.0001, 0.9999);
         float fresnel = pow(1.0 - ndv, 2.5);
         float rimRazor = pow(1.0 - ndv, 6.2);
         float nearOpticSoft = smoothstep(0.65, 1.85, dist);
@@ -584,8 +588,9 @@ export function createMolecularChamberRig(curve: THREE.CatmullRomCurve3): Molecu
         float cellNucleus = smoothstep(0.28, 0.0, vor.x) * 0.35;
 
         // İç açıklık dudak vurgusu (lümen kenarı)
-        float innerRim = pow(0.5 + 0.5 * cos(vUv.y * 6.2831853 - 3.14159), 2.2);
-        float transportWave = pow(0.5 + 0.5 * sin(vUv.x * 37.699 - uTime * 1.65), 4.0);
+        float innerRim = pow(max(0.0001, 0.5 + 0.5 * cos(vUv.y * 6.2831853 - 3.14159)), 2.2);
+        float twBase = max(0.0001, 0.5 + 0.5 * sin(vUv.x * 37.699 - uTime * 1.65));
+        float transportWave = twBase * twBase * twBase * twBase;
 
         // Koyu füme biyolojik zar gövdesi + sıkı-bağlantı adaçayı/kehribar damarları
         vec3 wallObsidian = vec3(0.055, 0.085, 0.082);

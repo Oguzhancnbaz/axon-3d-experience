@@ -450,10 +450,12 @@ export function createNeuralCortexRig(): NeuralCortexRig {
         float focusWeight = mix(1.0, mix(0.24, 1.0, isTarget), uFocusMix * (1.0 - m));
 
         float waveCoord = dot(pos, vec3(0.55, 0.35, 0.75)) * 2.4 - uTime * (0.85 * uStimulus) * uMotion;
-        float wave = pow(max(0.0, sin(waveCoord + phase * 0.35)), 8.0);
+        float wSin = max(0.0001, sin(waveCoord + phase * 0.35));
+        float wave = pow(wSin, 8.0);
 
         // Elips yörünge boyunca sakin akan Kepler ışık dalgası
-        float orbitWave = pow(max(0.0, sin(orbAng * 2.0 - uTime * 0.65 * uMotion)), 6.0);
+        float oSin = max(0.0001, sin(orbAng * 2.0 - uTime * 0.65 * uMotion));
+        float orbitWave = pow(oSin, 6.0);
 
         vec4 worldPos = modelMatrix * vec4(pos, 1.0);
         vec3 toPtr = worldPos.xyz - uPointer;
@@ -512,7 +514,7 @@ export function createNeuralCortexRig(): NeuralCortexRig {
         if (d > 0.5) discard;
 
         float core = exp(-d * d * 34.0);
-        float halo = pow(max(0.0, 1.0 - d * 2.0), 3.4) * (0.34 + vIsHub * 0.3);
+        float halo = pow(max(0.0001, 1.0 - d * 2.0), 3.4) * (0.34 + vIsHub * 0.3);
         float shape = core * 0.9 + halo;
 
         vec3 deepGraphite = vec3(0.20, 0.23, 0.26);
@@ -855,7 +857,7 @@ export function createNeuralCortexRig(): NeuralCortexRig {
       varying vec3 vNorm;
       varying vec3 vView;
       void main() {
-        float rim = pow(clamp(dot(vNorm, vView), 0.0, 1.0), 2.4);
+        float rim = pow(clamp(dot(vNorm, vView), 0.0001, 0.9999), 2.4);
         gl_FragColor = vec4(uColor, rim * uOpacity);
       }
     `,
