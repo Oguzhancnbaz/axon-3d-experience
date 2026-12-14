@@ -244,7 +244,8 @@ export function createSynapticPrologueRig(): SynapticPrologueRig {
           vec2 vorY = bioVoronoi(cellUv + vec2(0.0, 0.035));
           float gx = (vorX.x - vor.x) * 14.0;
           float gy = (vorY.x - vor.x) * 14.0;
-          vec3 tangU = normalize(cross(baseN, vec3(0.0, 1.0, 0.01)));
+          vec3 refA = abs(baseN.y) < 0.92 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+          vec3 tangU = normalize(cross(baseN, refA));
           vec3 tangV = normalize(cross(baseN, tangU));
           vec3 N = normalize(baseN + (tangU * gx + tangV * gy) * 0.22);
 
@@ -252,15 +253,17 @@ export function createSynapticPrologueRig(): SynapticPrologueRig {
           // Optik makro lens illüzyonu: lensin çok yakınına gelen zar poligonları pikselleşmek yerine ipeksi bokeh sisine erir
           float nearOpticSoft = smoothstep(0.45, 1.55, camDist);
 
-          float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+          float ndv = clamp(abs(dot(N, V)), 0.0001, 0.9999);
           float fresnel = pow(1.0 - ndv, 2.75);
           float rimRazor = pow(1.0 - ndv, 7.2);
           float synapticLip = exp(-max(0.0, vLocal.y - 0.03) * 3.8);
 
           // Zar içinden geçen mikroskobik nöro-fibril damarları ve reseptör gözenekleri
-          float fibrils = pow(0.5 + 0.5 * sin(angle * 9.0 + vLocal.y * 7.2 - uTime * 0.85 + vor.x * 2.2), 6.0);
+          float fibBase = max(0.0001, 0.5 + 0.5 * sin(angle * 9.0 + vLocal.y * 7.2 - uTime * 0.85 + vor.x * 2.2));
+          float fibrils = pow(fibBase, 6.0);
           float poreSpark = smoothstep(0.18, 0.0, vor.x) * synapticLip;
-          float travel = exp(-pow((fract(vLocal.y * 0.65 + uTime * 0.32) - 0.5) * 5.5, 2.0));
+          float dTrv = (fract(vLocal.y * 0.65 + uTime * 0.32) - 0.5) * 5.5;
+          float travel = exp(-(dTrv * dTrv));
 
           vec3 R = reflect(-V, N);
           float spec1 = smoothstep(0.84, 0.985, dot(R, normalize(vec3(-0.48, 0.68, 0.55))));
@@ -840,8 +843,10 @@ export function createSynapticPrologueRig(): SynapticPrologueRig {
         float nearOpticSoft = smoothstep(0.85, 2.35, camDist);
         // Sinir lifleri boyunca 3D Beyne doğru akan hızlı aksiyon potansiyeli ışık darbeleri
         float head1 = fract(vAlong * 1.4 - uTime * 1.15 + vSeed * 0.37);
-        float pulse = exp(-pow((head1 - 0.5) * 6.5, 2.0));
-        float waveFront = exp(-pow((vAlong - uWaveProgress) * 4.2, 2.0));
+        float dP1 = (head1 - 0.5) * 6.5;
+        float dW1 = (vAlong - uWaveProgress) * 4.2;
+        float pulse = exp(-(dP1 * dP1));
+        float waveFront = exp(-(dW1 * dW1));
 
         vec3 baseFiber = vec3(0.18, 0.28, 0.26);
         vec3 cyanGlow = vec3(0.46, 0.72, 0.64);
@@ -1094,14 +1099,15 @@ export function createSynapticPrologueRig(): SynapticPrologueRig {
         float fX = tFbm((macroUv + vec2(0.045, 0.0)) * 1.75 + warp * 1.4);
         float fY = tFbm((macroUv + vec2(0.0, 0.045)) * 1.75 + warp * 1.4);
         vec3 baseN = -normalize(vNormalW);
-        vec3 tangU = normalize(cross(baseN, vec3(0.0, 1.0, 0.01)));
+        vec3 refT = abs(baseN.y) < 0.92 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+        vec3 tangU = normalize(cross(baseN, refT));
         vec3 tangV = normalize(cross(baseN, tangU));
         vec3 N = normalize(baseN + (tangU * (fX - fineFbm) + tangV * (fY - fineFbm)) * 4.2);
 
         float nearOpticSoft = smoothstep(0.75, 2.05, dist);
 
         // Karanlık-alan (dark-field) mikroskopi ışığı: derin obsidyen kontrast + zarif sıcak rim ışık
-        float ndv = clamp(dot(N, V), 0.0, 1.0);
+        float ndv = clamp(dot(N, V), 0.0001, 0.9999);
         vec3 sideLight = normalize(vec3(0.32, 0.68, 0.66));
         float keyDiff = clamp(dot(N, sideLight) * 0.5 + 0.5, 0.0, 1.0);
         float lamp = exp(-dist * 0.165);
@@ -1125,7 +1131,7 @@ export function createSynapticPrologueRig(): SynapticPrologueRig {
         vec3 col = tissueBase * (0.28 + lamp * 0.92 + closeLamp * 0.35);
 
         vec3 H = normalize(V + sideLight);
-        float wetSpec = pow(max(0.0, dot(N, H)), 28.0) * (0.14 + cellPore * 0.24 + microSilky * 0.12 * closeDetailMix) * (0.25 + lamp * 0.78);
+        float wetSpec = pow(max(0.0001, dot(N, H)), 28.0) * (0.14 + cellPore * 0.24 + microSilky * 0.12 * closeDetailMix) * (0.25 + lamp * 0.78);
         col += vec3(0.86, 0.92, 0.89) * wetSpec;
 
         // Zarif kılcal damar ve rim parıltısı (sisli çamur olmadan derin sinema atmosferi)
@@ -1133,7 +1139,8 @@ export function createSynapticPrologueRig(): SynapticPrologueRig {
         col += mix(sageCapillary, amberCapillary, 0.35 + 0.35 * sin(vUv.x * 10.0 + uTime * 0.45)) * capillary * (0.32 + lamp * 0.58);
 
         float buildReveal = smoothstep(vUv.x - 0.22, vUv.x - 0.01, uWalkLocalU + 0.36);
-        float scanFrontier = exp(-pow((vUv.x - (uWalkLocalU + 0.3)) * 10.5, 2.0)) * (0.35 + 0.65 * cellWall);
+        float dScan = (vUv.x - (uWalkLocalU + 0.3)) * 10.5;
+        float scanFrontier = exp(-(dScan * dScan)) * (0.35 + 0.65 * cellWall);
         col += vec3(0.50, 0.78, 0.66) * scanFrontier * 0.26;
 
         float depthFog = exp(-dist * 0.14);
@@ -1259,7 +1266,7 @@ export function createSynapticPrologueRig(): SynapticPrologueRig {
         vec3 toCam = uCamPos - vWorldPos;
         float dist = length(toCam);
         vec3 V = toCam / max(dist, 0.0001);
-        float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+        float ndv = clamp(abs(dot(N, V)), 0.0001, 0.9999);
         float fresnel = pow(1.0 - ndv, 2.2);
         float lamp = exp(-dist * 0.19);
         float pulse = 0.5 + 0.5 * sin(vWorldPos.z * 2.2 - uTime * 1.4);
@@ -1349,14 +1356,15 @@ export function createSynapticPrologueRig(): SynapticPrologueRig {
         vec3 toCam = uCamPos - vWorldPos;
         float dist = length(toCam);
         vec3 V = toCam / max(dist, 0.0001);
-        float ndv = abs(dot(N, V));
+        float ndv = clamp(abs(dot(N, V)), 0.0001, 0.9999);
         // İki katmanlı biyolojik nöron: parlak iç çekirdek (nükleus) + yarı saydam cam sitoplazma zarı!
         float nucleus = pow(ndv, 6.2);
         float cytoplasm = pow(ndv, 1.9) * 0.34;
         float membraneRim = pow(1.0 - ndv, 2.8);
         float prox = smoothstep(8.2, 1.6, dist);
         float nearOpticSoft = smoothstep(0.65, 1.85, dist);
-        float fireWave = pow(0.5 + 0.5 * sin(uTime * 1.55 + vWorldPos.z * 1.7), 3.0);
+        float fBase = max(0.0001, 0.5 + 0.5 * sin(uTime * 1.55 + vWorldPos.z * 1.7));
+        float fireWave = fBase * fBase * fBase;
         vec3 col = mix(vColor * 0.72, vec3(0.98, 0.96, 0.88), nucleus * (0.78 + fireWave * 0.22));
         col += vColor * membraneRim * (0.55 + fireWave * 0.45);
         float alpha = (nucleus * 0.82 + cytoplasm + membraneRim * 0.46) * (0.2 + prox * 0.72) * nearOpticSoft * uTissueVis;
@@ -1478,7 +1486,8 @@ export function createSynapticPrologueRig(): SynapticPrologueRig {
         float fog = exp(-dist * 0.24);
         float nearOpticSoft = smoothstep(0.75, 2.1, dist);
         float pHead = fract(uTime * 0.45 + vSeed * 0.31);
-        float spark = exp(-pow((vAlong - pHead) * 6.0, 2.0));
+        float dSpk = (vAlong - pHead) * 6.0;
+        float spark = exp(-(dSpk * dSpk));
         vec3 col = mix(vec3(0.32, 0.50, 0.44), vec3(0.84, 0.70, 0.46), spark);
         float alpha = (0.06 + spark * 0.28) * (1.0 - vAlong * 0.6) * fog * nearOpticSoft * uTissueVis;
         gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.42));

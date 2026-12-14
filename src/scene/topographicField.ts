@@ -145,9 +145,12 @@ export function createTopographicField(): TopographicFieldRig {
 
           fluidNormal2D = fluidGrad / max(length(fluidGrad), 0.0001);
           meniscusBody = smoothstep(0.30, 0.42, fluidField);
-          outerRim = exp(-pow((fluidField - 0.32) * 21.0, 2.0)) * smoothstep(0.06, 0.22, fluidField);
-          innerBevel = exp(-pow((fluidField - 0.385) * 19.0, 2.0)) * smoothstep(0.1, 0.28, fluidField);
-          innerCaustic = exp(-pow((fluidField - 0.45) * 16.0, 2.0)) * smoothstep(0.14, 0.34, fluidField);
+          float dRim = (fluidField - 0.32) * 21.0;
+          float dBev = (fluidField - 0.385) * 19.0;
+          float dCau = (fluidField - 0.45) * 16.0;
+          outerRim = exp(-(dRim * dRim)) * smoothstep(0.06, 0.22, fluidField);
+          innerBevel = exp(-(dBev * dBev)) * smoothstep(0.1, 0.28, fluidField);
+          innerCaustic = exp(-(dCau * dCau)) * smoothstep(0.14, 0.34, fluidField);
         }
 
         // Topografik kontur çizgileri sıvı-cam menisküsün içinden geçerken mercek gibi kırılır!
@@ -219,7 +222,8 @@ export function createTopographicField(): TopographicFieldRig {
             float glassShadowLine = outerRim * (0.19 - 0.05 * facing);
             lightCol -= vec3(0.16, 0.15, 0.13) * glassShadowLine;
             lightCol = mix(lightCol, prismEdge, clamp(innerBevel * 0.48 + outerRim * 0.18, 0.0, 0.58));
-            float specCrest = (0.35 + 0.65 * pow(max(0.0, facing), 2.0)) * (innerCaustic * 0.85 + innerBevel * 0.45);
+            float posFace = max(0.0, facing);
+            float specCrest = (0.35 + 0.65 * (posFace * posFace)) * (innerCaustic * 0.85 + innerBevel * 0.45);
             lightCol += vec3(1.0) * (meniscusBody * 0.018 + specCrest * 0.22);
           }
         }

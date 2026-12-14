@@ -148,8 +148,11 @@ export class OpticalGlassStage {
   private readonly manifestoInkRig: ManifestoInkWordsRig
 
   private readonly resizeObserver: ResizeObserver
-  private width = 1
-  private height = 1
+  private width = 0
+  private height = 0
+  private lastDpr = 1
+  private pendingResize = false
+  private readonly isMobileDevice: boolean
   private contextLost = false
   private disposed = false
 
@@ -294,16 +297,24 @@ export class OpticalGlassStage {
     this.manifestoInkRig = createManifestoInkWordsRig()
     this.scene.add(this.manifestoInkRig.root)
 
-    // Keskin, abartısız editoryal post-processing (mobilde MSAA kapalı -> fill-rate & batarya tasarrufu!)
-    const isSmallScreen = typeof window !== 'undefined' && window.innerWidth < 768
+    // iOS Safari / Mobil WebGL2 kararlılığı:
+    // Mobilde UnsignedByteType FBO + hafif Kawase Bloom kullanarak Apple Metal VRAM taşmasını ve
+    // FP16 mipmap NaN kaynaklı anlık siyah ekran riskini sıfırlıyoruz (masaüstünde tam HalfFloat + 4x MSAA).
+    this.isMobileDevice =
+      typeof window !== 'undefined' &&
+      (window.innerWidth < 768 ||
+        /iPad|iPhone|iPod/i.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
+
     this.composer = new EffectComposer(this.renderer, {
-      frameBufferType: THREE.HalfFloatType,
-      multisampling: isSmallScreen ? 0 : 4,
+      frameBufferType: this.isMobileDevice ? THREE.UnsignedByteType : THREE.HalfFloatType,
+      multisampling: this.isMobileDevice ? 0 : 4,
     })
     this.composer.addPass(new RenderPass(this.scene, this.camera))
 
     this.bloomEffect = new BloomEffect({
-      mipmapBlur: true,
+      mipmapBlur: !this.isMobileDevice,
+      resolutionScale: this.isMobileDevice ? 0.35 : 0.5,
       luminanceThreshold: 0.86,
       luminanceSmoothing: 0.34,
       intensity: 0.34,
@@ -326,8 +337,12 @@ export class OpticalGlassStage {
     this.canvas.addEventListener('webglcontextlost', this.onContextLost, false)
     this.canvas.addEventListener('webglcontextrestored', this.onContextRestored, false)
 
-    this.resize()
-    this.resizeObserver = new ResizeObserver(() => this.resize())
+    this.applyResize()
+    // ResizeObserver içinde doğrudan setSize çağırmak iOS Safari'de çizim tamponunu anlık siyaha siler;
+    // bunun yerine bayrak işaretleyip tam render() başında, çizimden hemen önce uyguluyoruz!
+    this.resizeObserver = new ResizeObserver(() => {
+      this.pendingResize = true
+    })
     this.resizeObserver.observe(this.canvas)
   }
 
@@ -343,10 +358,23 @@ export class OpticalGlassStage {
 
   async compile(): Promise<void> {
     if (this.disposed || this.contextLost) return
+    // Gizli başlayan tüm rig'leri (kapsül, şerit, BBB geçidi, mürekkep) geçici olarak açıp
+    // Apple Metal shader hatlarının tamamını açılışta ön-derle -> kaydırırken takılma/siyah kare SIFIR!
+    const savedVis: Array<{ obj: THREE.Object3D; vis: boolean }> = []
+    this.scene.traverse((obj) => {
+      if (!obj.visible) {
+        savedVis.push({ obj, vis: false })
+        obj.visible = true
+      }
+    })
     try {
       await this.renderer.compileAsync(this.scene, this.camera)
     } catch {
       this.renderer.compile(this.scene, this.camera)
+    } finally {
+      for (let i = 0; i < savedVis.length; i++) {
+        savedVis[i].obj.visible = savedVis[i].vis
+      }
     }
   }
 
@@ -388,14 +416,28 @@ export class OpticalGlassStage {
     this.curManifesto = clamp01(state.manifestoBlend)
     this.curManifestoProg = clamp01(state.manifestoProgress)
     this.curFinale = clamp01(state.finaleBlend)
+    const isNarrow = this.width < 1024
     const manifestoClean = clamp01(this.curManifesto) * clamp01(1 - this.curFinale * 1.75)
     const capEntry = Math.max(smoothstep(0.32, 0.88, this.curMorphBridge), this.curCapsule)
-    const capExitT = Math.max(smoothstep(0.0, 0.4, manifestoClean), smoothstep(0.0, 0.25, this.curFinale))
+    const capExitT = Math.max(
+      smoothstep(isNarrow ? 0.0 : 0.08, isNarrow ? 0.24 : 0.48, manifestoClean),
+      smoothstep(0.0, 0.24, this.curFinale),
+    )
+    const p = clamp01(state.capsuleProgress)
     this.capBirth = capEntry
     this.capExit = capExitT
+    this.capExplode =
+      smoothstep(0.25, 0.44, p) *
+      (1 - smoothstep(0.6, 0.78, p)) *
+      clamp01(this.curCapsule) *
+      (1 - capExitT)
     if (capEntry < 0.024 || capExitT > 0.985) {
       this.capScale = 0.001
       this.capsuleRig.root.visible = false
+    }
+    if (manifestoClean < 0.05) {
+      this.conduitRig.root.visible = false
+      this.manifestoInkRig.root.visible = false
     }
     this.camInitialized = false
   }
@@ -414,7 +456,8 @@ export class OpticalGlassStage {
     }
   }
 
-  private resize() {
+  private applyResize() {
+    this.pendingResize = false
     const rect = this.canvas.getBoundingClientRect()
     const w = Math.max(1, Math.floor(rect.width))
     const h = Math.max(1, Math.floor(rect.height))
@@ -422,8 +465,22 @@ export class OpticalGlassStage {
     const maxDpr = isMobile ? 1.35 : 1.75
     const dpr = Math.min(window.devicePixelRatio || 1, maxDpr)
 
+    if (w === this.width && h === this.height && dpr === this.lastDpr) return
+    // iPhone Safari alt adres çubuğu açılıp kapanırken yalnızca dikey yükseklik ~60-110px oynar;
+    // bu sırada FBO yeniden ayırmayı atlayarak siyah kare sıçramasını tamamen önle!
+    if (
+      this.isMobileDevice &&
+      this.width > 0 &&
+      w === this.width &&
+      Math.abs(h - this.height) < 130 &&
+      dpr === this.lastDpr
+    ) {
+      return
+    }
+
     this.width = w
     this.height = h
+    this.lastDpr = dpr
     this.renderer.setPixelRatio(dpr)
     this.renderer.setSize(w, h, false)
     this.composer.setSize(w, h, false)
@@ -433,6 +490,7 @@ export class OpticalGlassStage {
 
   render(timeSec: number, rawDt: number, state: CortexStageState) {
     if (this.disposed || this.contextLost || document.hidden) return
+    if (this.pendingResize) this.applyResize()
 
     const dt = Math.min(0.05, Math.max(0.001, rawDt))
     const activeTime = state.motionEnabled ? timeSec : 0
@@ -704,8 +762,8 @@ export class OpticalGlassStage {
     const lightSurface = smoothstep(0.28, 0.86, manifestoClean)
 
     // 1A. Lusion Tarzı Kaydırmayla Çizilen 3D Uzamsal Sinaptik Akson Şeridi (Beyaz Bölüm -> Finale Beyin Sapı Birleşmesi!)
-    const conduitEnter = smoothstep(0.14, 0.56, this.curManifesto)
-    const conduitExit = 1 - smoothstep(0.28, 0.68, this.curFinale)
+    const conduitEnter = smoothstep(0.16, 0.56, this.curManifesto)
+    const conduitExit = 1 - smoothstep(0.22, 0.56, this.curFinale)
     const conduitVis = conduitEnter * conduitExit
     const conduitHead =
       clamp01(0.16 + this.curManifestoProg * 0.74 + this.curFinale * 0.14) *

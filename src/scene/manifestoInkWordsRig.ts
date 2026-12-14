@@ -223,7 +223,7 @@ export function createManifestoInkWordsRig(): ManifestoInkWordsRig {
 
         // Satır değişiminde kelimeler arasında 3D girdaplı çözülme -> yerleşirken anında jilet keskinliği!
         float maxW = max(max(uW0, uW1), max(uW2, uW3));
-        float swirl = pow(clamp(1.0 - maxW, 0.0, 1.0), 1.8) * 0.92;
+        float swirl = pow(clamp(1.0 - maxW, 0.0001, 1.0), 1.8) * 0.92;
         vec3 swirlOff = vec3(
           cos(phase * 2.1 + uTime * 2.4 * uMotion) * 0.32,
           sin(phase * 1.7 - uTime * 2.0 * uMotion) * 0.25,

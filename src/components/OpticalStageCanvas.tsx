@@ -75,6 +75,8 @@ export const OpticalStageCanvas = forwardRef<OpticalStageHandle, OpticalStageCan
 
       void stage.compile().then(() => {
         if (cancelled) return
+        // Yükleme perdesi kalkmadan önce ilk kareyi doğrudan çiz -> açılışta 1 karelik siyah ekran SIFIR!
+        stage.render(performance.now() / 1000, 0.016, stateRef.current)
         readyRef.current?.()
         offFrame = onFrame(({ time, deltaTime }) => {
           stage.render(time / 1000, deltaTime / 1000, stateRef.current)

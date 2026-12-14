@@ -159,7 +159,7 @@ export function createSynapticConduitRig(): SynapticConduitRig {
 
       void main() {
         if (vClipMask < 0.5 || uVisibility < 0.01 || uDarkBlend > 0.96) discard;
-        float ndv = clamp(abs(dot(vNormalW, vViewDir)), 0.0, 1.0);
+        float ndv = clamp(abs(dot(vNormalW, vViewDir)), 0.0001, 0.9999);
         float softCore = pow(ndv, 2.2);
         float textVeil = mix(0.35, 1.0, smoothstep(-2.05, -2.55, vWorldPos.x) + smoothstep(-0.15, 0.55, vWorldPos.x));
         textVeil = clamp(textVeil, 0.35, 1.0);
@@ -207,7 +207,7 @@ export function createSynapticConduitRig(): SynapticConduitRig {
 
         vec3 N = vNormalW / max(length(vNormalW), 0.0001);
         vec3 V = vViewDir / max(length(vViewDir), 0.0001);
-        float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+        float ndv = clamp(abs(dot(N, V)), 0.0001, 0.9999);
         float fresnel = pow(1.0 - ndv, 2.4);
         float along = clamp(vProgress, 0.0, 1.0);
 
@@ -238,7 +238,7 @@ export function createSynapticConduitRig(): SynapticConduitRig {
 
         vec3 L1 = normalize(vec3(-0.45, 0.78, 0.44));
         vec3 H1 = normalize(L1 + V);
-        float specMain = pow(max(0.0, dot(N, H1)), 36.0);
+        float specMain = pow(max(0.0001, dot(N, H1)), 36.0);
         float specRibbon = smoothstep(0.86, 0.97, dot(reflect(-V, N), normalize(vec3(-0.3, 0.82, 0.48))));
 
         vec3 thinFilm = mix(vec3(0.42, 0.64, 0.53), sagePure, 0.55);
