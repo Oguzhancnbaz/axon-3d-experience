@@ -6,8 +6,7 @@ Bu projede dışarıdan indirilmiş hiçbir 3D model dosyası (`.glb` / `.gltf`)
 
 ### Canlı Önizleme
 
-- **Vercel:** https://axon-3d-experience.vercel.app
-- **AWS Amplify:** https://axon-dist-amplify.amplify.app
+- **Canlı Demo:** https://axon-3d-experience.vercel.app
 
 ![AXON-01 — 3D Beyin ve Nöro-Formülasyon Önizlemesi](./public/og-image.png)
 
